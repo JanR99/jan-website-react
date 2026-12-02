@@ -1,5 +1,6 @@
 package de.jan.objectify;
 
+import com.google.cloud.datastore.DatastoreException;
 import com.googlecode.objectify.Key;
 import com.googlecode.objectify.ObjectifyService;
 import com.googlecode.objectify.cmd.Query;
@@ -8,6 +9,7 @@ import de.jan.exceptions.EntityNotFoundException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -20,6 +22,9 @@ import static com.googlecode.objectify.ObjectifyService.ofy;
  * @param <ID> type of its @Id field, Long or String
  */
 public class BaseDAO<T extends DatastoreEntity, ID> {
+
+    /** tries of a transaction that Firestore aborted because another one changed the same entity at the same time */
+    static final int MAX_TRIES = 5;
 
     private final Class<T> clazz;
 
@@ -99,11 +104,12 @@ public class BaseDAO<T extends DatastoreEntity, ID> {
     }
 
     /**
-     * Changes an entity in a transaction, so that changes other requests make at the same time aren't lost
-     * (Datastore tries again on a conflict); creates it first if there is none yet.
+     * Changes an entity in a transaction, so that changes other requests make at the same time aren't lost;
+     * creates it first if there is none yet. When Firestore aborts the transaction because another one changed
+     * the same entity at the same moment, it is tried again after a short pause.
      */
     public T update(ID id, Supplier<T> create, Consumer<T> change) {
-        return ofy().transact(() -> {
+        return retryWhenAborted(() -> ofy().transact(() -> {
             T entity = get(id);
             if (entity == null) {
                 entity = create.get();
@@ -111,7 +117,30 @@ public class BaseDAO<T extends DatastoreEntity, ID> {
             change.accept(entity);
             ofy().save().entity(entity).now();
             return entity;
-        });
+        }), BaseDAO::pause);
+    }
+
+    /** Objectify doesn't try a transaction again that Firestore aborted, so this does, up to MAX_TRIES times. */
+    static <R> R retryWhenAborted(Supplier<R> work, Runnable pause) {
+        for (int tries = 1; ; tries++) {
+            try {
+                return work.get();
+            } catch (DatastoreException e) {
+                if (!"ABORTED".equals(e.getReason()) || tries >= MAX_TRIES) {
+                    throw e;
+                }
+                pause.run();
+            }
+        }
+    }
+
+    /** A random pause, so two transactions that collided don't collide again right away. */
+    private static void pause() {
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextLong(50, 250));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public List<T> find(Filter... filters) {
