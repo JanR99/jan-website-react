@@ -39,6 +39,15 @@ export default defineConfig({
                         },
                     },
                     {
+                        // the outlines of the countries on the travel map, kept for offline use like the word lists
+                        urlPattern: ({ url }) => url.pathname === '/maps/countries.json',
+                        handler: 'StaleWhileRevalidate',
+                        options: {
+                            cacheName: 'maps',
+                            cacheableResponse: { statuses: [200] },
+                        },
+                    },
+                    {
                         // the API description: network first, the stored copy when the backend doesn't answer within 3 seconds
                         urlPattern: ({ url }) => url.pathname === '/v3/api-docs',
                         handler: 'NetworkFirst',

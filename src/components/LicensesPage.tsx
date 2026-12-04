@@ -63,6 +63,11 @@ export default function LicensesPage() {
                         © OpenStreetMap-Mitwirkende, verfügbar unter der Open Database License (ODbL).
                     </li>
                     <li>
+                        Die Umrisse der besuchten Länder auf dieser Karte stammen von{" "}
+                        <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a>{" "}
+                        (gemeinfrei).
+                    </li>
+                    <li>
                         Die Wortlisten der Japanisch-Spiele stammen aus{" "}
                         <a href="https://github.com/vbvss199/Language-Learning-decks" target="_blank" rel="noopener noreferrer">Language-Learning-decks</a>{" "}
                         (MIT-Lizenz, © 2025 GENERAL NEURO) und wurden für die Spiele gekürzt. Sie beruhen auf den

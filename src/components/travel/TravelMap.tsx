@@ -5,6 +5,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import L from "leaflet";
 import TravelController from "../../controller/TravelController";
 import { useApi } from "../../hooks/useApi";
+import { visitedCountries, type CountryFeature } from "../../utils/countries";
 import { crowdedFolders, folderStops, folderSubtitle, mapLayout, photoCountLabel, travelFolderPath } from "../../utils/travel";
 import { createMap, pinIcon, toLatLng } from "./leafletMap";
 import { zoomWithModifierWheel } from "./modifierWheelZoom";
@@ -19,9 +20,29 @@ const FIT_PADDING = { paddingTopLeft: [48, 72] as L.PointTuple, paddingBottomRig
 /** A click on a folder shown as one pin zooms in to its stops, but not further than this. */
 const FOLDER_MAX_ZOOM = 12;
 
+/** The outlines of the countries (Natural Earth, public domain), loaded once with the first map. */
+const COUNTRIES_URL = "/maps/countries.json";
+let countries: Promise<CountryFeature[]> | null = null;
+
+function loadCountries(): Promise<CountryFeature[]> {
+    countries ??= fetch(COUNTRIES_URL)
+        .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json() as Promise<{ features: CountryFeature[] }>;
+        })
+        .then((collection) => collection.features)
+        .catch((error: unknown) => {
+            // the next map tries again
+            countries = null;
+            throw error;
+        });
+    return countries;
+}
+
 /**
  * The map of the travel diary: a pin for every stop of a folder and a line along the stops of each trip,
- * also from the folder the trip came from. While a whole folder is tiny on the screen (zoomed far out),
+ * also from the folder the trip came from, and the countries with a stop in them colored. While a whole folder
+ * is tiny on the screen (zoomed far out),
  * it is one pin; a click on it zooms in. A click on a stop shows its folder and leads into it.
  * Loaded on demand (React.lazy), so Leaflet is only fetched where a map is shown.
  */
@@ -59,6 +80,8 @@ export default function TravelMap({ folders }: { folders: TravelFolder[] }) {
             minZoom: 2,
         });
         map.on("zoomend", () => setZoom(map.getZoom()));
+        // the colored countries lie above the tiles and below the lines and pins
+        map.createPane("countries").style.zIndex = "350";
         // without the key the page keeps scrolling over the map
         const removeWheelZoom = zoomWithModifierWheel(containerRef.current);
         mapRef.current = map;
@@ -79,6 +102,26 @@ export default function TravelMap({ folders }: { folders: TravelFolder[] }) {
         } else {
             map.fitBounds(L.latLngBounds(places), { ...FIT_PADDING, maxZoom: 7 });
         }
+    }, [folders]);
+
+    // the visited countries; without the outlines (e.g. offline) the map simply has none
+    useEffect(() => {
+        const places = folders.flatMap((folder) => folderStops(folder));
+        let layer: L.GeoJSON | null = null;
+        let cancelled = false;
+        loadCountries().then(
+            (all) => {
+                const map = mapRef.current;
+                if (cancelled || !map) return;
+                const visited = visitedCountries(all, places);
+                layer = L.geoJSON(visited, { pane: "countries", interactive: false, style: { className: "travel-country" } }).addTo(map);
+            },
+            () => {},
+        );
+        return () => {
+            cancelled = true;
+            layer?.remove();
+        };
     }, [folders]);
 
     useEffect(() => {
