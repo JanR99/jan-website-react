@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FolderPlus, Images } from "lucide-react";
+import { FolderPlus, Images, LayoutGrid, ListTree } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 import { useOnline } from "../hooks/useOnline";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -9,12 +9,25 @@ import { folderStops, travelFolderPath } from "../utils/travel";
 import PageHeader from "./layout/PageHeader";
 import TravelFolderCard from "./travel/TravelFolderCard";
 import TravelFolderDialog from "./travel/TravelFolderDialog";
+import TravelTimeline from "./travel/TravelTimeline";
 import LoadError from "./ui/LoadError";
 import FormError from "./ui/FormError";
 import Spinner from "./ui/Spinner";
 import "../styles/Travel.css";
 
 const TravelMap = lazy(() => import("./travel/TravelMap"));
+
+type View = "tiles" | "timeline";
+/** the view the visitor chose last, kept in the browser */
+const VIEW_KEY = "travel-view";
+
+function storedView(): View {
+    try {
+        return localStorage.getItem(VIEW_KEY) === "timeline" ? "timeline" : "tiles";
+    } catch {
+        return "tiles";
+    }
+}
 
 /** The travel diary: a map and all folders, one per trip. Admins can add folders here. */
 export default function TravelDiary() {
@@ -23,10 +36,20 @@ export default function TravelDiary() {
     const canManage = hasPermission("MANAGE_TRAVEL");
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
+    const [view, setView] = useState<View>(storedView);
     // the map tiles come from OpenStreetMap and are not stored for offline use, so no map without network
     const online = useOnline();
     usePageTitle("Reisetagebuch");
     const onMap = useMemo(() => folders.filter((folder) => folderStops(folder).length > 0), [folders]);
+
+    const chooseView = (next: View) => {
+        setView(next);
+        try {
+            localStorage.setItem(VIEW_KEY, next);
+        } catch {
+            // the choice then only lasts until the page is left
+        }
+    };
 
     return (
         <div className="container">
@@ -62,9 +85,23 @@ export default function TravelDiary() {
             {loading ? (
                 <Spinner />
             ) : folders.length > 0 ? (
-                <div className="destination-grid">
-                    {folders.map((folder) => <TravelFolderCard key={folder.id} folder={folder} />)}
-                </div>
+                <>
+                    <div className="segmented travel-view" role="group" aria-label="Ansicht">
+                        <button type="button" aria-pressed={view === "tiles"} onClick={() => chooseView("tiles")}>
+                            <LayoutGrid size={16} /> Kacheln
+                        </button>
+                        <button type="button" aria-pressed={view === "timeline"} onClick={() => chooseView("timeline")}>
+                            <ListTree size={16} /> Zeitstrahl
+                        </button>
+                    </div>
+                    {view === "timeline" ? (
+                        <TravelTimeline folders={folders} />
+                    ) : (
+                        <div className="destination-grid">
+                            {folders.map((folder) => <TravelFolderCard key={folder.id} folder={folder} />)}
+                        </div>
+                    )}
+                </>
             ) : error ? (
                 <LoadError message={error} onRetry={() => void reloadTravelFolders()} />
             ) : (

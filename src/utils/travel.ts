@@ -77,6 +77,35 @@ export function travelPeriod(folder: Pick<TravelFolder, "startMonth" | "endMonth
     return end.year === start.year ? `${startName} – ${endLabel}` : `${startName} ${start.year} – ${endLabel}`;
 }
 
+/** The months of a trip within its year: "Mai", "Mai bis Juni" or "Dezember bis Januar 2024"; null if not known. */
+export function tripMonths(folder: Pick<TravelFolder, "startMonth" | "endMonth">): string | null {
+    const start = parseMonth(folder.startMonth);
+    if (!start) return null;
+    const startName = MONTH_NAMES[start.month - 1];
+    const end = parseMonth(folder.endMonth);
+    if (!end || (end.year === start.year && end.month === start.month)) return startName;
+    const endName = MONTH_NAMES[end.month - 1];
+    return `${startName} bis ${end.year === start.year ? endName : `${endName} ${end.year}`}`;
+}
+
+/** The trips of one year, newest first; year null for the trips without a date, which come last. */
+export interface TripYear {
+    year: number | null;
+    folders: TravelFolder[];
+}
+
+/** The folders grouped by the year the trip started, in the order of sortFolders. */
+export function foldersByYear(folders: TravelFolder[]): TripYear[] {
+    const years: TripYear[] = [];
+    for (const folder of sortFolders(folders)) {
+        const year = parseMonth(folder.startMonth)?.year ?? null;
+        const last = years[years.length - 1];
+        if (last && last.year === year) last.folders.push(folder);
+        else years.push({ year, folders: [folder] });
+    }
+    return years;
+}
+
 /** The small line above the name of a folder: country and time of the trip, as far as they are known. */
 export function folderSubtitle(folder: Pick<TravelFolder, "name" | "country" | "startMonth" | "endMonth">): string | null {
     return [folderCountry(folder), travelPeriod(folder)].filter(Boolean).join(" · ") || null;

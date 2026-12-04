@@ -6,6 +6,7 @@ import {
     crowdedFolders,
     folderCountry,
     folderStops,
+    foldersByYear,
     folderRecipes,
     folderSubtitle,
     mapLayout,
@@ -21,6 +22,7 @@ import {
     toMonth,
     travelFolderPath,
     travelPeriod,
+    tripMonths,
     withoutPhoto,
 } from "./travel";
 
@@ -89,6 +91,36 @@ describe("sortFolders", () => {
         const folders = [folder({ name: "Prag" }), folder({ name: "Andorra" })];
         sortFolders(folders);
         expect(folders.map((f) => f.name)).toEqual(["Prag", "Andorra"]);
+    });
+});
+
+describe("tripMonths", () => {
+    it("names the months of the trip, the year only when it ends in the next one", () => {
+        expect(tripMonths({ startMonth: "2024-05", endMonth: null })).toBe("Mai");
+        expect(tripMonths({ startMonth: "2024-05", endMonth: "2024-05" })).toBe("Mai");
+        expect(tripMonths({ startMonth: "2024-05", endMonth: "2024-06" })).toBe("Mai bis Juni");
+        expect(tripMonths({ startMonth: "2023-12", endMonth: "2024-01" })).toBe("Dezember bis Januar 2024");
+        expect(tripMonths({ startMonth: null, endMonth: null })).toBeNull();
+    });
+});
+
+describe("foldersByYear", () => {
+    it("groups by the year the trip started, newest first, and the ones without a date last", () => {
+        const years = foldersByYear([
+            folder({ name: "Wien" }),
+            folder({ name: "Prag", startMonth: "2023-05" }),
+            folder({ name: "Silvester", startMonth: "2023-12", endMonth: "2024-01" }),
+            folder({ name: "Porto", startMonth: "2024-09" }),
+        ]);
+        expect(years.map(({ year, folders }) => [year, folders.map((f) => f.name)])).toEqual([
+            [2024, ["Porto"]],
+            [2023, ["Silvester", "Prag"]],
+            [null, ["Wien"]],
+        ]);
+    });
+
+    it("has no groups without folders", () => {
+        expect(foldersByYear([])).toEqual([]);
     });
 });
 
