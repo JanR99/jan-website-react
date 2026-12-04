@@ -8,12 +8,15 @@ import de.jan.user.User;
 import java.time.Duration;
 import java.util.Date;
 import java.util.List;
+import java.util.Optional;
 
 class MailLinks<T extends MailLinkToken> {
 
     interface TokenFactory<T> {
         T create(String tokenHash, Long userId, Date expiresAt);
     }
+
+    static final Duration RESEND_AFTER = Duration.ofMinutes(5);
 
     private final MailLinkTokenDAO<T> tokenDAO;
     private final TokenFactory<T> factory;
@@ -31,14 +34,21 @@ class MailLinks<T extends MailLinkToken> {
     }
 
     /**
-     * Issues a new link for the user
+     * Issues a new link for the user. Empty if the last one is younger than RESEND_AFTER: then it stays valid
+     * and no new mail is sent.
      */
-    String issue(User user) {
+    Optional<String> issue(User user) {
+        long issuedAfter = System.currentTimeMillis() - RESEND_AFTER.toMillis();
+        boolean recent = tokenDAO.getByUserId(user.getId()).stream()
+                .anyMatch(open -> open.getExpiresAt().getTime() - validity.toMillis() > issuedAfter);
+        if (recent) {
+            return Optional.empty();
+        }
         tokenDAO.deleteByUserId(user.getId());
         OneTimeToken token = new OneTimeToken();
         Date expiresAt = new Date(System.currentTimeMillis() + validity.toMillis());
         tokenDAO.save(factory.create(token.hash(), user.getId(), expiresAt));
-        return token.token();
+        return Optional.of(token.token());
     }
 
     /**

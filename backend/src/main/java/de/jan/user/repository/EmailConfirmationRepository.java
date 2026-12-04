@@ -67,7 +67,7 @@ public class EmailConfirmationRepository {
     }
 
     private void sendLink(User user) {
-        String token = links.issue(user);
-        confirmationMailService.send(new LinkMailService.LinkMail(user, token, VALIDITY.toDays()));
+        links.issue(user).ifPresent(token ->
+                confirmationMailService.send(new LinkMailService.LinkMail(user, token, VALIDITY.toDays())));
     }
 }

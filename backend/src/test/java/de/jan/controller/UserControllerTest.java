@@ -98,10 +98,11 @@ class UserControllerTest extends ControllerTest {
                     .andExpect(jsonPath("$.id").value(before.getId()))
                     .andExpect(jsonPath("$.firstname").value("Anne"));
 
-            // only the newest link is valid, and the new password counts once the account is confirmed
+            // a few minutes after the first mail no new one is sent, the first link stays valid;
+            // the new password counts once the account is confirmed
             List<EmailConfirmationToken> tokens = confirmationTokensOf(before);
             assertEquals(1, tokens.size());
-            assertNotEquals(firstHash, tokens.getFirst().getTokenHash());
+            assertEquals(firstHash, tokens.getFirst().getTokenHash());
             inDatastore(() -> userRepository.confirmEmail(userRepository.getByEmail(EMAIL)));
             login(EMAIL, "another-password").andExpect(status().isOk());
         }
@@ -500,6 +501,7 @@ class UserControllerTest extends ControllerTest {
         @Test
         void withTheRightPassword_returns204AndSendsANewLink() throws Exception {
             User user = unconfirmed(EMAIL);
+            linkSentSixMinutesAgo(user);
             String firstHash = confirmationTokensOf(user).getFirst().getTokenHash();
 
             resendConfirmation(EMAIL, PASSWORD)
@@ -509,6 +511,18 @@ class UserControllerTest extends ControllerTest {
             List<EmailConfirmationToken> tokens = confirmationTokensOf(user);
             assertEquals(1, tokens.size());
             assertNotEquals(firstHash, tokens.getFirst().getTokenHash());
+        }
+
+        @Test
+        void shortlyAfterTheLastLink_sendsNoNewOne() throws Exception {
+            User user = unconfirmed(EMAIL);
+            String firstHash = confirmationTokensOf(user).getFirst().getTokenHash();
+
+            resendConfirmation(EMAIL, PASSWORD).andExpect(status().isNoContent());
+
+            List<EmailConfirmationToken> tokens = confirmationTokensOf(user);
+            assertEquals(1, tokens.size());
+            assertEquals(firstHash, tokens.getFirst().getTokenHash());
         }
 
         @Test
@@ -548,7 +562,7 @@ class UserControllerTest extends ControllerTest {
         }
 
         @Test
-        void requestedTwice_keepsOnlyTheNewestToken() throws Exception {
+        void requestedAgainShortlyAfter_keepsTheFirstLinkAndSendsNoMail() throws Exception {
             User user = registered(EMAIL);
 
             requestPasswordReset(EMAIL).andExpect(status().isNoContent());
@@ -557,7 +571,21 @@ class UserControllerTest extends ControllerTest {
 
             List<PasswordResetToken> tokens = resetTokensOf(user);
             assertEquals(1, tokens.size());
-            assertNotEquals(firstHash, tokens.getFirst().getTokenHash());
+            assertEquals(firstHash, tokens.getFirst().getTokenHash());
+        }
+
+        @Test
+        void requestedAgainAfterFiveMinutes_keepsOnlyTheNewestToken() throws Exception {
+            User user = registered(EMAIL);
+            // a link of 30 minutes that was sent 6 minutes ago
+            storeResetToken(user, "older-link", minutesFromNow(24));
+            String olderHash = resetTokensOf(user).getFirst().getTokenHash();
+
+            requestPasswordReset(EMAIL).andExpect(status().isNoContent());
+
+            List<PasswordResetToken> tokens = resetTokensOf(user);
+            assertEquals(1, tokens.size());
+            assertNotEquals(olderHash, tokens.getFirst().getTokenHash());
         }
 
         @Test
@@ -1373,6 +1401,17 @@ class UserControllerTest extends ControllerTest {
         return mockMvc.perform(post("/api/users/resendConfirmation")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(Map.of("email", email, "password", password))));
+    }
+
+    /** Replaces the user's confirmation link by one sent six minutes ago, longer than MailLinks.RESEND_AFTER. */
+    private void linkSentSixMinutesAgo(User user) throws Exception {
+        inDatastore(() -> {
+            new EmailConfirmationTokenDAO().deleteByUserId(user.getId());
+            return null;
+        });
+        long sixMinutes = 6 * 60_000L;
+        storeConfirmationToken(user, "older-link",
+                new Date(System.currentTimeMillis() + EmailConfirmationRepository.VALIDITY.toMillis() - sixMinutes));
     }
 
     private List<EmailConfirmationToken> confirmationTokensOf(User user) {

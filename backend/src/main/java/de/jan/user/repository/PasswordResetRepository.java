@@ -35,8 +35,8 @@ public class PasswordResetRepository {
             return;
         }
 
-        String token = links.issue(user);
-        mailService.send(new LinkMailService.LinkMail(user, token, VALIDITY.toMinutes()));
+        links.issue(user).ifPresent(token ->
+                mailService.send(new LinkMailService.LinkMail(user, token, VALIDITY.toMinutes())));
     }
 
     public User resetPassword(String token, String newPassword) {
