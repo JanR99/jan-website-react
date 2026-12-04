@@ -33,6 +33,9 @@ public class Recipe implements DatastoreEntity {
 
     private List<Long> relatedRecipeIds = new ArrayList<>();
 
+    @Index
+    private List<Long> cookedBy = new ArrayList<>();
+
     public Recipe() {
 
     }
@@ -75,4 +78,9 @@ public class Recipe implements DatastoreEntity {
         return relatedRecipeIds;
     }
     public void setRelatedRecipeIds(List<Long> relatedRecipeIds) { this.relatedRecipeIds = relatedRecipeIds; }
+
+    public List<Long> getCookedBy() {
+        if (cookedBy == null) cookedBy = new ArrayList<>();
+        return cookedBy;
+    }
 }

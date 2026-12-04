@@ -25,4 +25,16 @@ export default class RecipeController {
         const apis = await apiClient;
         await apis.recipes.deleteRecipe.execute({ id });
     }
+
+    static async getCookedRecipes(): Promise<number[]> {
+        const apis = await apiClient;
+        const response: { body: number[] } = await apis.recipes.getCookedRecipes.execute({});
+        return response.body ?? [];
+    }
+
+    static async setCooked(id: number, cooked: boolean): Promise<number> {
+        const apis = await apiClient;
+        const response: { body: number } = await apis.recipes.setCooked.execute({ id, cooked });
+        return response.body;
+    }
 }

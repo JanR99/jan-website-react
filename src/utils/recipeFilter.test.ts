@@ -11,6 +11,7 @@ const recipe = (id: number, title: string, overrides: Partial<Recipe> = {}): Rec
     cuisine: 'deutsch',
     tags: [],
     relatedRecipeIds: [],
+    cookedCount: 0,
     ...overrides,
 });
 

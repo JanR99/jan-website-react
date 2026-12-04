@@ -7,6 +7,7 @@ import de.jan.recipe.RecipeTag;
 import de.jan.recipe.repository.RecipeRepository;
 import de.jan.role.Permission;
 import de.jan.testsupport.ControllerTest;
+import de.jan.user.User;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -367,6 +368,105 @@ class RecipeControllerTest extends ControllerTest {
         }
     }
 
+    @Nested
+    class Cooked {
+
+        private void setCooked(User user, Long id, boolean cooked, String expectedCount) throws Exception {
+            mockMvc.perform(post("/api/recipes/setCooked")
+                            .param("id", String.valueOf(id))
+                            .param("cooked", String.valueOf(cooked))
+                            .header(HttpHeaders.AUTHORIZATION, bearer(user)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(expectedCount));
+        }
+
+        @Test
+        void count_comesWithTheRecipe_andCountsEveryUserOnce() throws Exception {
+            Recipe recipe = storedRecipe("Ramen");
+            User anna = userWith();
+
+            setCooked(anna, recipe.getId(), true, "1");
+            setCooked(anna, recipe.getId(), true, "1");
+            setCooked(userWith(), recipe.getId(), true, "2");
+
+            mockMvc.perform(get("/api/recipes/list"))
+                    .andExpect(jsonPath("$[0].cookedCount").value(2))
+                    // who cooked it stays in the backend
+                    .andExpect(jsonPath("$[0].cookedBy").doesNotExist());
+        }
+
+        @Test
+        void takingTheMarkBack_countsDown() throws Exception {
+            Recipe recipe = storedRecipe("Ramen");
+            User anna = userWith();
+            setCooked(anna, recipe.getId(), true, "1");
+
+            setCooked(anna, recipe.getId(), false, "0");
+            setCooked(anna, recipe.getId(), false, "0");
+        }
+
+        @Test
+        void cookedList_hasTheCallersOwnMarks() throws Exception {
+            Recipe ramen = storedRecipe("Ramen");
+            Recipe curry = storedRecipe("Curry");
+            User anna = userWith();
+            setCooked(anna, ramen.getId(), true, "1");
+            setCooked(userWith(), curry.getId(), true, "1");
+
+            mockMvc.perform(get("/api/recipes/cooked").header(HttpHeaders.AUTHORIZATION, bearer(anna)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0]").value(ramen.getId()));
+        }
+
+        @Test
+        void withoutLogin_returns401() throws Exception {
+            Recipe recipe = storedRecipe("Ramen");
+
+            mockMvc.perform(post("/api/recipes/setCooked").param("id", String.valueOf(recipe.getId())).param("cooked", "true"))
+                    .andExpect(status().isUnauthorized());
+            mockMvc.perform(get("/api/recipes/cooked"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        void unknownRecipe_returns404() throws Exception {
+            mockMvc.perform(post("/api/recipes/setCooked").param("id", "999").param("cooked", "true")
+                            .header(HttpHeaders.AUTHORIZATION, bearerWith()))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().string("Recipe 999 not found"));
+        }
+
+        @Test
+        void changingTheRecipe_keepsTheMarks() throws Exception {
+            Recipe recipe = storedRecipe("Ramen");
+            setCooked(userWith(), recipe.getId(), true, "1");
+            RecipeRequest changed = request("Shoyu Ramen");
+
+            inDatastore(() -> recipeRepository.update(recipe.getId(), changed));
+
+            mockMvc.perform(get("/api/recipes/list"))
+                    .andExpect(jsonPath("$[0].title").value("Shoyu Ramen"))
+                    .andExpect(jsonPath("$[0].cookedCount").value(1));
+        }
+
+        @Test
+        void deletedAccount_noLongerCounts() throws Exception {
+            Recipe recipe = storedRecipe("Ramen");
+            User anna = userWith();
+            setCooked(anna, recipe.getId(), true, "1");
+            setCooked(userWith(), recipe.getId(), true, "2");
+
+            inDatastore(() -> {
+                userRepository.deleteAccount(userRepository.getByEmail(anna.getEmail()), passwordOf(anna));
+                return null;
+            });
+
+            mockMvc.perform(get("/api/recipes/list"))
+                    .andExpect(jsonPath("$[0].cookedCount").value(1));
+        }
+    }
+
     // ---------- helpers ----------
 
     /** A valid request; its image is uploaded first, like the editor does. */
@@ -388,5 +488,10 @@ class RecipeControllerTest extends ControllerTest {
     private Recipe storedRecipe(String title) {
         RecipeRequest request = request(title);
         return inDatastore(() -> recipeRepository.create(request));
+    }
+
+    /** userWith() registers "userN@example.com" with the password "password-N". */
+    private static String passwordOf(User user) {
+        return "password-" + user.getEmail().replaceAll("\\D", "");
     }
 }

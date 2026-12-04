@@ -1,6 +1,7 @@
 package de.jan.recipe.repository;
 
 import de.jan.controller.requests.RecipeRequest;
+import de.jan.exceptions.EntityNotFoundException;
 import de.jan.exceptions.EntityStateException;
 import de.jan.image.RecipeImageRepository;
 import de.jan.recipe.Recipe;
@@ -8,6 +9,7 @@ import de.jan.recipe.RecipeDAO;
 import de.jan.recipe.RecipeTag;
 import de.jan.user.User;
 import de.jan.user.UserDAO;
+import de.jan.user.UserDataOwner;
 import de.jan.util.ListCache;
 import de.jan.util.TextRules;
 import org.springframework.stereotype.Component;
@@ -22,7 +24,7 @@ import java.util.regex.Pattern;
 import static de.jan.util.TextCleaner.collapse;
 
 @Component
-public class RecipeRepository {
+public class RecipeRepository implements UserDataOwner {
 
     private static final int TITLE_MAX_LENGTH = 150;
     private static final int SHORT_TEXT_MAX_LENGTH = 200;
@@ -151,6 +153,34 @@ public class RecipeRepository {
 
     public void saveAllUnchecked(List<Recipe> recipes) {
         recipeDAO.saveAll(recipes);
+        invalidateCache();
+    }
+
+    public int setCooked(Long recipeId, User user, boolean cooked) {
+        if (recipeId == null) {
+            throw new EntityStateException("Recipe id must not be empty");
+        }
+        Recipe saved = recipeDAO.update(recipeId, () -> {
+            throw new EntityNotFoundException("Recipe " + recipeId + " not found");
+        }, recipe -> {
+            recipe.getCookedBy().remove(user.getId());
+            if (cooked) {
+                recipe.getCookedBy().add(user.getId());
+            }
+        });
+        invalidateCache();
+        return saved.getCookedBy().size();
+    }
+
+    public List<Long> getCookedBy(User user) {
+        return recipeDAO.getByCookedBy(user.getId()).stream().map(Recipe::getId).toList();
+    }
+
+    @Override
+    public void deleteDataOf(User user) {
+        for (Recipe recipe : recipeDAO.getByCookedBy(user.getId())) {
+            recipeDAO.update(recipe.getId(), () -> recipe, stored -> stored.getCookedBy().remove(user.getId()));
+        }
         invalidateCache();
     }
 

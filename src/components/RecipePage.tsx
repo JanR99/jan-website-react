@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { renderStepText } from './helper/RecipeHelper';
-import { reloadRecipes, useRecipes } from '../hooks/useRecipes';
+import { reloadRecipes, useCooked, useRecipes } from '../hooks/useRecipes';
 import { useApi } from '../hooks/useApi';
 import { useFavorites } from '../hooks/useFavorites';
 import { usePageTitle } from '../hooks/usePageTitle';
@@ -21,7 +21,7 @@ import Spinner from './ui/Spinner';
 import RecipePrintSheet from './RecipePrintSheet';
 import ShareButton from './ShareButton';
 import { bringImportUrl, bringPageUrl } from '../utils/bring';
-import { ArrowLeft, CookingPot, Heart, Minus, Plus, Printer, ShoppingCart } from "lucide-react";
+import { ArrowLeft, ChefHat, CookingPot, Heart, Minus, Plus, Printer, ShoppingCart } from "lucide-react";
 import '../styles/Recipe.css';
 
 /**
@@ -87,6 +87,7 @@ const RecipeView: React.FC<{ recipe: Recipe; recipes: Recipe[] }> = ({ recipe, r
     const apis = useApi();
     const { folders } = useTravelFolders();
     const { isFavorite, toggleFavorite } = useFavorites();
+    const cooked = useCooked(recipe);
 
     const defaultPortions = recipe.defaultPortions ?? 2;
     const [portions, setPortions] = useState<number>(defaultPortions);
@@ -166,6 +167,7 @@ const RecipeView: React.FC<{ recipe: Recipe; recipes: Recipe[] }> = ({ recipe, r
                     <div className="recipe-hero-badges">
                         <DietBadge recipe={recipe} />
                         <span className="badge">{recipe.preparation?.length ?? 0} Schritte</span>
+                        {recipe.cookedCount > 0 && <span className="badge">{recipe.cookedCount}× nachgekocht</span>}
                     </div>
 
                     <div className="portion-stepper">
@@ -196,6 +198,15 @@ const RecipeView: React.FC<{ recipe: Recipe; recipes: Recipe[] }> = ({ recipe, r
                         >
                             <Heart size={18} fill={favorite ? "currentColor" : "none"} />
                             {favorite ? 'In deinen Favoriten' : 'Zu Favoriten'}
+                        </button>
+                        <button
+                            type="button"
+                            className={`btn ${cooked.cooked ? '' : 'btn-secondary'}`}
+                            onClick={cooked.toggle}
+                            aria-pressed={cooked.cooked}
+                        >
+                            <ChefHat size={18} />
+                            {cooked.cooked ? 'Nachgekocht' : 'Hab ich nachgekocht'}
                         </button>
                         {/* Browser-Druckdialog; gedruckt wird nur das RecipePrintSheet weiter unten */}
                         <button type="button" className="btn btn-secondary" onClick={() => window.print()}>

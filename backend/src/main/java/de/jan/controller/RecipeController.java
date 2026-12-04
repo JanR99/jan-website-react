@@ -33,6 +33,8 @@ public class RecipeController {
     private static final String UPDATE_RECIPE = "updateRecipe";
     private static final String DELETE_RECIPE = "deleteRecipe";
     private static final String BRING_RECIPE = "bringRecipe";
+    private static final String GET_COOKED_RECIPES = "getCookedRecipes";
+    private static final String SET_COOKED = "setCooked";
 
     public RecipeController(RecipeRepository recipeRepository) {
         this.recipeRepository = recipeRepository;
@@ -78,6 +80,22 @@ public class RecipeController {
         Authorization.with(user).require(Permission.MANAGE_RECIPES);
         recipeRepository.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(operationId = GET_COOKED_RECIPES)
+    @GetMapping("/cooked")
+    public ResponseEntity<List<Long>> getCookedRecipes(@CurrentUser User user) {
+        return ResponseEntity.ok(recipeRepository.getCookedBy(user));
+    }
+
+    @Operation(operationId = SET_COOKED)
+    @PostMapping("/setCooked")
+    public ResponseEntity<Integer> setCooked(
+            @CurrentUser User user,
+            @RequestParam("id") Long id,
+            @RequestParam("cooked") boolean cooked
+    ) {
+        return ResponseEntity.ok(recipeRepository.setCooked(id, user, cooked));
     }
 
     /** The page of the recipe for the import into Bring!, see {@link RecipeRepository#bringPage}. */
