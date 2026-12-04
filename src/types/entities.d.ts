@@ -38,6 +38,7 @@ interface Recipe {
     cuisine: string;
     tags: RecipeTag[];
     relatedRecipeIds: number[];
+    cookedCount: number;
 }
 
 // ---------- Travel diary ----------

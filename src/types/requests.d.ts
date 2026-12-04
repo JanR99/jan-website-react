@@ -1,6 +1,6 @@
 // ---------- Recipes ----------
 
-type RecipeRequest = Omit<Recipe, "id">;
+type RecipeRequest = Omit<Recipe, "id" | "cookedCount">;
 
 interface ImageUploadResponse {
     image: string;

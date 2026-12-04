@@ -61,6 +61,7 @@ function recipe(id: number, cuisine: string): Recipe {
         cuisine,
         tags: [],
         relatedRecipeIds: [],
+        cookedCount: 0,
     };
 }
 

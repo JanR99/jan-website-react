@@ -13,6 +13,7 @@ const recipe = (overrides: Partial<Recipe> = {}): Recipe => ({
     cuisine: 'deutsch',
     tags: [],
     relatedRecipeIds: [],
+    cookedCount: 0,
     ...overrides,
 });
 
