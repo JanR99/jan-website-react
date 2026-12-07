@@ -31,6 +31,11 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
     const touchStart = useRef<{ x: number; y: number } | null>(null);
 
     const go = (delta: number) => onStepChange(Math.min(lastStep, Math.max(0, current + delta)));
+    // after the last step the next cook mode starts from the beginning again
+    const finish = () => {
+        onStepChange(0);
+        onClose();
+    };
 
     // Keyboard: arrows change the step, Escape closes the ingredients first, then the cook mode
     useEffect(() => {
@@ -129,7 +134,7 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
                     type="button"
                     className="btn cook-mode-nav"
                     ref={nextRef}
-                    onClick={() => (isLast ? onClose() : go(1))}
+                    onClick={isLast ? finish : () => go(1)}
                 >
                     {isLast ? <>Fertig <Check size={20} /></> : <>Weiter <ArrowRight size={20} /></>}
                 </button>
