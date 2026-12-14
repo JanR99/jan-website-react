@@ -1,8 +1,10 @@
+import { lazy, Suspense } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
 import SpeakButton from "../ui/SpeakButton";
-import Confetti from "./Confetti";
 import type { Answer } from "./kanji/rounds";
 import type { ReadingItem } from "./readingItems";
+
+const Sakura = lazy(() => import("./Sakura"));
 
 /**
  * The end of a round of "Kana lesen" or "Kanji lesen": how many were right, every character or word with
@@ -19,7 +21,7 @@ export default function RoundResult({ items, answers, practice, newLabel, onNew 
     const right = answers.filter((answer) => answer.right).length;
     return (
         <section className="kanji-result card card-pad" role="status">
-            {right === items.length && <Confetti />}
+            {right === items.length && <Suspense fallback={null}><Sakura /></Suspense>}
             {practice && <p className="kanji-mode">Fehler-Runde</p>}
             <h2>{right} von {items.length} richtig</h2>
             <ul className="kanji-summary">
