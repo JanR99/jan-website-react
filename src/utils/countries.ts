@@ -35,3 +35,21 @@ export function inCountry(position: TravelPosition, country: CountryFeature): bo
 export function visitedCountries(countries: CountryFeature[], places: TravelPosition[]): CountryFeature[] {
     return countries.filter((country) => places.some((place) => inCountry(place, country)));
 }
+
+/** The outlines of the countries (Natural Earth, public domain), loaded once with the first map or globe. */
+const COUNTRIES_URL = "/maps/countries.json";
+let countries: Promise<CountryFeature[]> | null = null;
+
+export function loadCountries(): Promise<CountryFeature[]> {
+    countries ??= fetch(COUNTRIES_URL)
+        .then((response) => {
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json() as Promise<{ features: CountryFeature[] }>;
+        })
+        .then((collection) => collection.features)
+        .catch((error: unknown) => {
+            countries = null;
+            throw error;
+        });
+    return countries;
+}

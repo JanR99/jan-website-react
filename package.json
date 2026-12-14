@@ -15,6 +15,7 @@
     "react-router-dom": "^7.18.7",
     "recharts": "^3.11.2",
     "swagger-client": "^3.39.0",
+    "three": "^0.187.0",
     "wanakana": "^5.3.1"
   },
   "scripts": {
@@ -36,6 +37,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.16.0",

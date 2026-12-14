@@ -5,7 +5,7 @@ import { ArrowRight, MapPin } from "lucide-react";
 import L from "leaflet";
 import TravelController from "../../controller/TravelController";
 import { useApi } from "../../hooks/useApi";
-import { visitedCountries, type CountryFeature } from "../../utils/countries";
+import { loadCountries, visitedCountries } from "../../utils/countries";
 import { crowdedFolders, folderStops, folderSubtitle, mapLayout, photoCountLabel, travelFolderPath } from "../../utils/travel";
 import { createMap, pinIcon, toLatLng } from "./leafletMap";
 import { zoomWithModifierWheel } from "./modifierWheelZoom";
@@ -19,25 +19,6 @@ const POPUP_OPTIONS: L.PopupOptions = { className: "travel-map-popup", closeButt
 const FIT_PADDING = { paddingTopLeft: [48, 72] as L.PointTuple, paddingBottomRight: [48, 40] as L.PointTuple };
 /** A click on a folder shown as one pin zooms in to its stops, but not further than this. */
 const FOLDER_MAX_ZOOM = 12;
-
-/** The outlines of the countries (Natural Earth, public domain), loaded once with the first map. */
-const COUNTRIES_URL = "/maps/countries.json";
-let countries: Promise<CountryFeature[]> | null = null;
-
-function loadCountries(): Promise<CountryFeature[]> {
-    countries ??= fetch(COUNTRIES_URL)
-        .then((response) => {
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            return response.json() as Promise<{ features: CountryFeature[] }>;
-        })
-        .then((collection) => collection.features)
-        .catch((error: unknown) => {
-            // the next map tries again
-            countries = null;
-            throw error;
-        });
-    return countries;
-}
 
 /**
  * The map of the travel diary: a pin for every stop of a folder and a line along the stops of each trip,
