@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FolderPlus, Images, LayoutGrid, ListTree } from "lucide-react";
+import { FolderPlus, Globe, Images, LayoutGrid, ListTree, Map } from "lucide-react";
 import { useAuth } from "./auth/AuthContext";
 import { useOnline } from "../hooks/useOnline";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -16,16 +16,29 @@ import Spinner from "./ui/Spinner";
 import "../styles/Travel.css";
 
 const TravelMap = lazy(() => import("./travel/TravelMap"));
+const TravelGlobe = lazy(() => import("./travel/TravelGlobe"));
 
 type View = "tiles" | "timeline";
-/** the view the visitor chose last, kept in the browser */
+type MapView = "map" | "globe";
+/** the views the visitor chose last, kept in the browser */
 const VIEW_KEY = "travel-view";
+const MAP_VIEW_KEY = "travel-map-view";
 
-function storedView(): View {
+/** The stored choice, or the first one when nothing (valid) is stored. */
+function storedChoice<T extends string>(key: string, choices: T[]): T {
     try {
-        return localStorage.getItem(VIEW_KEY) === "timeline" ? "timeline" : "tiles";
+        const stored = localStorage.getItem(key);
+        return choices.find((choice) => choice === stored) ?? choices[0];
     } catch {
-        return "tiles";
+        return choices[0];
+    }
+}
+
+function storeChoice(key: string, value: string) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // the choice then only lasts until the page is left
     }
 }
 
@@ -36,7 +49,8 @@ export default function TravelDiary() {
     const canManage = hasPermission("MANAGE_TRAVEL");
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
-    const [view, setView] = useState<View>(storedView);
+    const [view, setView] = useState<View>(() => storedChoice<View>(VIEW_KEY, ["tiles", "timeline"]));
+    const [mapView, setMapView] = useState<MapView>(() => storedChoice<MapView>(MAP_VIEW_KEY, ["globe", "map"]));
     // the map tiles come from OpenStreetMap and are not stored for offline use, so no map without network
     const online = useOnline();
     usePageTitle("Reisetagebuch");
@@ -44,11 +58,12 @@ export default function TravelDiary() {
 
     const chooseView = (next: View) => {
         setView(next);
-        try {
-            localStorage.setItem(VIEW_KEY, next);
-        } catch {
-            // the choice then only lasts until the page is left
-        }
+        storeChoice(VIEW_KEY, next);
+    };
+
+    const chooseMapView = (next: MapView) => {
+        setMapView(next);
+        storeChoice(MAP_VIEW_KEY, next);
     };
 
     return (
@@ -76,10 +91,23 @@ export default function TravelDiary() {
             {/* a failed reload while the folders are shown; without folders the card below says it */}
             {folders.length > 0 && <FormError message={error} />}
 
-            {online && onMap.length > 0 && (
-                <Suspense fallback={<div className="travel-map" aria-hidden="true" />}>
-                    <TravelMap folders={onMap} />
-                </Suspense>
+            {onMap.length > 0 && (
+                <>
+                    <div className="segmented travel-view" role="group" aria-label="Globus oder Karte">
+                        <button type="button" aria-pressed={mapView === "globe"} onClick={() => chooseMapView("globe")}>
+                            <Globe size={16} /> Globus
+                        </button>
+                        <button type="button" aria-pressed={mapView === "map"} onClick={() => chooseMapView("map")}>
+                            <Map size={16} /> Karte
+                        </button>
+                    </div>
+                    {/* the globe needs no tiles from the internet, so it also works offline */}
+                    {(mapView === "globe" || online) && (
+                        <Suspense fallback={<div className="travel-map" aria-hidden="true" />}>
+                            {mapView === "globe" ? <TravelGlobe folders={onMap} /> : <TravelMap folders={onMap} />}
+                        </Suspense>
+                    )}
+                </>
             )}
 
             {loading ? (

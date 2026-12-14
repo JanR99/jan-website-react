@@ -620,3 +620,36 @@
 .travel-timeline-trip .muted {
     font-size: 0.9rem;
 }
+
+/* ---------- Globus ---------- */
+
+.travel-globe {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+.travel-globe canvas {
+    display: block;
+    cursor: grab;
+}
+
+.travel-globe-label {
+    position: absolute;
+    z-index: 1;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translate(-50%, calc(-100% - 10px));
+}
+
+.travel-globe-failed {
+    display: grid;
+    place-items: center;
+}
+
