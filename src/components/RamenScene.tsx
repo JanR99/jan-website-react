@@ -1,0 +1,167 @@
+import { useEffect, useRef } from "react";
+import * as THREE from "three";
+
+/** A bowl of ramen bobbing in the air for the 404 page: it turns towards the mouse and spins when clicked. */
+export default function RamenScene() {
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const container = containerRef.current;
+        if (!container) return;
+        let renderer: THREE.WebGLRenderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        } catch {
+            // without WebGL the page simply has no bowl
+            return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+        camera.position.set(0, 2.2, 4.1);
+        camera.lookAt(0, 0.65, 0);
+        scene.add(new THREE.HemisphereLight(0xfff4e6, 0x5a4636, 2));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+        sun.position.set(2, 4, 3);
+        scene.add(sun);
+
+        const style = getComputedStyle(document.documentElement);
+        const accent = style.getPropertyValue("--color-accent").trim();
+        const material = (color: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}) =>
+            new THREE.MeshStandardMaterial({ color, roughness: 0.6, flatShading: true, ...options });
+        const bowl = new THREE.Group();
+
+        // the bowl, turned from its profile: a foot, the wall and a rim
+        const profile = [[0, 0], [0.55, 0], [0.6, 0.08], [0.75, 0.12], [1.05, 0.45], [1.2, 0.85], [1.24, 0.95], [1.16, 0.95], [1.1, 0.88]]
+            .map(([x, y]) => new THREE.Vector2(x, y));
+        bowl.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 24), material(accent, { side: THREE.DoubleSide })));
+
+        const broth = new THREE.Mesh(new THREE.CircleGeometry(1.08, 24), material(0xd99a4e, { roughness: 0.3 }));
+        broth.rotation.x = -Math.PI / 2;
+        broth.position.y = 0.78;
+        bowl.add(broth);
+
+        // noodles: a few wavy strands on the broth
+        const noodle = material(0xf6e3a8);
+        for (let i = 0; i < 5; i++) {
+            const points = Array.from({ length: 12 }, (_, k) => {
+                const x = -0.7 + (k / 11) * 1.2;
+                return new THREE.Vector3(x, 0.8 + Math.sin(k * 1.3 + i) * 0.02, -0.35 + i * 0.12 + Math.sin(k * 0.9 + i * 2) * 0.08);
+            });
+            bowl.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 24, 0.035, 5), noodle));
+        }
+
+        // half an egg, cut face up
+        const egg = new THREE.Group();
+        const white = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), material(0xfffaf0));
+        white.scale.set(1, 0.35, 1.3);
+        const yolk = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), material(0xf2a516));
+        yolk.rotation.x = -Math.PI / 2;
+        yolk.position.y = 0.095;
+        egg.add(white, yolk);
+        egg.position.set(0.45, 0.8, 0.25);
+        egg.rotation.y = 0.4;
+        bowl.add(egg);
+
+        // naruto: a white slice with a pink edge
+        const naruto = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 16), [material(0xf28cb1), material(0xffffff), material(0xffffff)]);
+        naruto.position.set(-0.4, 0.82, 0.35);
+        naruto.rotation.z = 0.15;
+        bowl.add(naruto);
+
+        // nori, standing up at the back
+        const nori = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 0.02), material(0x1f3b2c));
+        nori.position.set(-0.1, 1.05, -0.65);
+        nori.rotation.x = -0.25;
+        bowl.add(nori);
+
+        // chopsticks resting on the rim
+        const stick = material(0x8a5a2b);
+        [-0.07, 0.07].forEach((offset) => {
+            const chopstick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 2.4, 6), stick);
+            chopstick.rotation.z = Math.PI / 2 - 0.2;
+            chopstick.rotation.y = 0.5;
+            chopstick.position.set(0.35, 1.08 + offset * 0.4, 0.05 + offset);
+            bowl.add(chopstick);
+        });
+
+        // steam: a few soft puffs that rise and fade
+        const steamMaterial = new THREE.MeshBasicMaterial({
+            color: style.getPropertyValue("--color-text-muted").trim(),
+            transparent: true,
+            depthWrite: false,
+        });
+        const puffs = Array.from({ length: 6 }, (_, i) => {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), steamMaterial.clone());
+            puff.userData.offset = i / 6;
+            puff.userData.x = (i % 3) * 0.3 - 0.3;
+            bowl.add(puff);
+            return puff;
+        });
+        scene.add(bowl);
+
+        const resize = () => {
+            const { clientWidth, clientHeight } = container;
+            renderer.setSize(clientWidth, clientHeight);
+            camera.aspect = clientWidth / clientHeight;
+            camera.updateProjectionMatrix();
+        };
+        resize();
+        const observer = new ResizeObserver(resize);
+        observer.observe(container);
+
+        // where the mouse is, from -1 to 1; the bowl leans towards it
+        const pointer = { x: 0, y: 0 };
+        const onMove = (event: PointerEvent) => {
+            pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+            pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+        };
+        let spin = 0;
+        const onClick = () => {
+            spin += Math.PI * 2;
+        };
+        window.addEventListener("pointermove", onMove);
+        renderer.domElement.addEventListener("click", onClick);
+
+        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const clock = new THREE.Clock();
+        let turned = 0;
+        const draw = () => {
+            const t = still ? 0 : clock.getElapsedTime();
+            bowl.position.y = Math.sin(t * 1.6) * 0.08;
+            // the spin of a click runs out smoothly
+            const step = spin * 0.06;
+            spin -= step;
+            turned += step;
+            bowl.rotation.y += (pointer.x * 0.6 + turned - bowl.rotation.y) * 0.08;
+            bowl.rotation.x += (pointer.y * 0.25 - bowl.rotation.x) * 0.08;
+            for (const puff of puffs) {
+                const life = (t * 0.35 + puff.userData.offset) % 1;
+                puff.position.set(puff.userData.x + Math.sin(life * 6 + puff.userData.offset * 9) * 0.08, 1.05 + life * 0.9, -0.1);
+                puff.scale.setScalar(0.5 + life);
+                (puff.material as THREE.MeshBasicMaterial).opacity = 0.3 * Math.sin(Math.PI * life);
+            }
+            renderer.render(scene, camera);
+        };
+        if (still) draw();
+        else renderer.setAnimationLoop(draw);
+
+        return () => {
+            renderer.setAnimationLoop(null);
+            observer.disconnect();
+            window.removeEventListener("pointermove", onMove);
+            scene.traverse((object) => {
+                if (object instanceof THREE.Mesh) {
+                    object.geometry.dispose();
+                    [object.material].flat().forEach((m: THREE.Material) => m.dispose());
+                }
+            });
+            renderer.dispose();
+            renderer.domElement.remove();
+        };
+    }, []);
+
+    return <div ref={containerRef} className="ramen-scene" aria-hidden="true" />;
+}

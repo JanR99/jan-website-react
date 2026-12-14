@@ -337,6 +337,17 @@
     margin-top: 48px;
 }
 
+.ramen-scene {
+    width: min(100%, 280px);
+    height: 220px;
+    margin: -16px auto 0;
+}
+
+.ramen-scene canvas {
+    display: block;
+    cursor: pointer;
+}
+
 .empty-state h3 {
     color: var(--color-text);
     font-size: 1.35rem;
