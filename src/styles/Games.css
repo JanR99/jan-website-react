@@ -336,6 +336,13 @@
 
 /* ---------- Konfetti ---------- */
 
+.sakura {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    pointer-events: none;
+}
+
 .confetti {
     position: fixed;
     inset: 0;
