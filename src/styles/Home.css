@@ -155,12 +155,14 @@
     transform: translateY(12px);
 }
 
-.cookbook-teaser:hover .cookbook-teaser-images a:nth-child(odd) img {
-    transform: translateY(4px);
-}
+@media (hover: hover) {
+    .cookbook-teaser:hover .cookbook-teaser-images a:nth-child(odd) img {
+        transform: translateY(4px);
+    }
 
-.cookbook-teaser:hover .cookbook-teaser-images a:nth-child(even) img {
-    transform: translateY(-8px);
+    .cookbook-teaser:hover .cookbook-teaser-images a:nth-child(even) img {
+        transform: translateY(-8px);
+    }
 }
 
 .cookbook-teaser-links {

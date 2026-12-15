@@ -22,11 +22,6 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 600ms cubic-bezier(0.2, 0.7, 0.3, 1);
-}
-
-.recipe-hero-image:hover img {
-    transform: scale(1.03);
 }
 
 .recipe-hero-info {

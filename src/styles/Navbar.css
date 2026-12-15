@@ -22,8 +22,10 @@
     transition: transform var(--transition);
 }
 
-.site-logo:hover {
-    transform: rotate(-2deg) scale(1.03);
+@media (hover: hover) {
+    .site-logo:hover {
+        transform: rotate(-2deg) scale(1.03);
+    }
 }
 
 .site-logo img {

@@ -50,9 +50,14 @@
     transition: transform var(--transition);
 }
 
-.travel-pin:hover svg,
 .travel-pin:focus-visible svg {
     transform: scale(1.15);
+}
+
+@media (hover: hover) {
+    .travel-pin:hover svg {
+        transform: scale(1.15);
+    }
 }
 
 .travel-pin:focus-visible {
