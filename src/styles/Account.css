@@ -130,13 +130,12 @@
     padding: 20px;
     color: inherit;
     text-decoration: none;
-    transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+    transition: border-color var(--transition), box-shadow var(--transition);
 }
 
 .account-tile:hover {
     border-color: var(--color-accent);
     box-shadow: var(--shadow-md);
-    transform: translateY(-2px);
 }
 
 .account-tile strong {
@@ -520,12 +519,12 @@
     margin-bottom: 8px;
 }
 
-.user-role-badges {
+.recipe-admin-row-text .user-role-badges {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
     margin-top: 4px;
-    white-space: normal !important;
+    white-space: normal;
 }
 
 .user-role-badges .badge {
