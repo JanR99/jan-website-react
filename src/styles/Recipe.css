@@ -402,6 +402,16 @@
     font-size: 1.1rem;
 }
 
+.cook-mode-done {
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+
+.cook-mode-done .cook-mode-step {
+    margin: 0;
+}
+
 /* Zutaten: rechts als Seitenleiste, auf dem Handy von unten */
 
 .cook-mode-backdrop {

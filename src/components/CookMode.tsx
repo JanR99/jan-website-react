@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { renderStepText } from "./helper/RecipeHelper";
@@ -19,6 +19,9 @@ interface CookModeProps {
 }
 
 const SWIPE_DISTANCE = 60;
+const ENJOY_DURATION = 3000;
+
+const RamenScene = lazy(() => import("./RamenScene"));
 
 export default function CookMode({ recipe, portions, step, onStepChange, checked, onToggleChecked, onClose }: CookModeProps) {
     const steps = recipe.preparation ?? [];
@@ -26,6 +29,7 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
     const current = Math.min(step, lastStep);
 
     const [showIngredients, setShowIngredients] = useState(false);
+    const [done, setDone] = useState(false);
     const wakeLock = useWakeLock(true);
     const nextRef = useRef<HTMLButtonElement>(null);
     const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -34,13 +38,21 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
     // after the last step the next cook mode starts from the beginning again
     const finish = () => {
         onStepChange(0);
-        onClose();
+        setDone(true);
     };
+
+    useEffect(() => {
+        if (!done) return;
+        const timer = setTimeout(onClose, ENJOY_DURATION);
+        return () => clearTimeout(timer);
+    }, [done, onClose]);
 
     // Keyboard: arrows change the step, Escape closes the ingredients first, then the cook mode
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
+            if (done) {
+                onClose();
+            } else if (event.key === "Escape") {
                 if (showIngredients) setShowIngredients(false);
                 else onClose();
             } else if (event.key === "ArrowRight") {
@@ -51,7 +63,7 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
         };
         document.addEventListener("keydown", onKey);
         return () => document.removeEventListener("keydown", onKey);
-    }, [current, lastStep, showIngredients, onClose, onStepChange]);
+    }, [current, done, lastStep, showIngredients, onClose, onStepChange]);
 
     // No scrolling of the page behind the overlay, focus back to where it was on close
     useBodyScrollLock();
@@ -120,25 +132,36 @@ export default function CookMode({ recipe, portions, step, onStepChange, checked
                 <span style={{ width: `${((current + 1) / Math.max(1, steps.length)) * 100}%` }} />
             </div>
 
-            <main className="cook-mode-body" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-                <p className="cook-mode-count" aria-live="polite">Schritt {current + 1} von {steps.length}</p>
-                <p className="cook-mode-step" key={current}>{renderStepText(steps[current] ?? "")}</p>
-            </main>
+            {done ? (
+                <main className="cook-mode-body cook-mode-done">
+                    <Suspense fallback={<div className="ramen-scene" />}>
+                        <RamenScene />
+                    </Suspense>
+                    <p className="cook-mode-step" role="status">Guten Appetit!</p>
+                </main>
+            ) : (
+                <>
+                    <main className="cook-mode-body" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+                        <p className="cook-mode-count" aria-live="polite">Schritt {current + 1} von {steps.length}</p>
+                        <p className="cook-mode-step" key={current}>{renderStepText(steps[current] ?? "")}</p>
+                    </main>
 
-            <footer className="cook-mode-footer">
-                <button type="button" className="btn btn-secondary cook-mode-nav" onClick={() => go(-1)} disabled={current === 0}>
-                    <ArrowLeft size={20} />
-                    Zurück
-                </button>
-                <button
-                    type="button"
-                    className="btn cook-mode-nav"
-                    ref={nextRef}
-                    onClick={isLast ? finish : () => go(1)}
-                >
-                    {isLast ? <>Fertig <Check size={20} /></> : <>Weiter <ArrowRight size={20} /></>}
-                </button>
-            </footer>
+                    <footer className="cook-mode-footer">
+                        <button type="button" className="btn btn-secondary cook-mode-nav" onClick={() => go(-1)} disabled={current === 0}>
+                            <ArrowLeft size={20} />
+                            Zurück
+                        </button>
+                        <button
+                            type="button"
+                            className="btn cook-mode-nav"
+                            ref={nextRef}
+                            onClick={isLast ? finish : () => go(1)}
+                        >
+                            {isLast ? <>Fertig <Check size={20} /></> : <>Weiter <ArrowRight size={20} /></>}
+                        </button>
+                    </footer>
+                </>
+            )}
 
             {showIngredients && (
                 <>
