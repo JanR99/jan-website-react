@@ -87,13 +87,15 @@ function RecipeAdmin() {
                     <ul>
                         {filtered.map((recipe) => (
                             <li key={recipe.id} className="recipe-admin-row">
-                                {apis && <img src={recipeImage(apis, recipe)} alt="" loading="lazy" />}
-                                <div className="recipe-admin-row-text">
-                                    <strong>{recipe.title}</strong>
-                                    <span className="muted">
-                                        {[recipe.cuisine, ...recipe.tags.map((tag) => RECIPE_TAGS[tag])].filter(Boolean).join(" · ")}
+                                <Link to={recipePath(recipe)} className="recipe-admin-row-main">
+                                    {apis && <img src={recipeImage(apis, recipe)} alt="" loading="lazy" />}
+                                    <span className="recipe-admin-row-text">
+                                        <strong>{recipe.title}</strong>
+                                        <span className="muted">
+                                            {[recipe.cuisine, ...recipe.tags.map((tag) => RECIPE_TAGS[tag])].filter(Boolean).join(" · ")}
+                                        </span>
                                     </span>
-                                </div>
+                                </Link>
                                 <div className="recipe-admin-row-actions">
                                     <Link
                                         to={recipePath(recipe)}
