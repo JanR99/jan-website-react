@@ -159,6 +159,10 @@
     transform: translateY(4px);
 }
 
+.cookbook-teaser:hover .cookbook-teaser-images a:nth-child(even) img {
+    transform: translateY(-8px);
+}
+
 .cookbook-teaser-links {
     margin-top: 14px;
     font-size: 0.9rem;
