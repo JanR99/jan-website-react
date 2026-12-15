@@ -538,9 +538,9 @@
 
 /* ---------- Open-Source-Lizenzen ---------- */
 
-.license-list {
+.privacy-text .license-list {
     list-style: none;
-    padding-left: 0 !important;
+    padding-left: 0;
 }
 
 .license-list li {

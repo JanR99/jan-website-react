@@ -197,12 +197,12 @@
 @media (hover: hover) {
     .favorite-button:hover {
         transform: scale(1.1);
-        color: #e5484d;
+        color: var(--color-heart);
     }
 }
 
 .favorite-button.is-active {
-    color: #e5484d;
+    color: var(--color-heart);
     animation: heart-pop 300ms ease;
 }
 

@@ -774,11 +774,11 @@
     color: var(--color-danger);
 }
 
-.kanji-example {
+.kanji-feedback .kanji-example {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-top: 8px !important;
+    margin-top: 8px;
     font-size: 0.92rem;
 }
 
@@ -902,11 +902,11 @@
     vertical-align: middle;
 }
 
-.kanji-others {
+.kanji-feedback .kanji-others {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    margin-top: 8px !important;
+    margin-top: 8px;
     font-size: 0.92rem;
 }
 
