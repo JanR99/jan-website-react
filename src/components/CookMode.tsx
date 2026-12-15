@@ -19,7 +19,7 @@ interface CookModeProps {
 }
 
 const SWIPE_DISTANCE = 60;
-const ENJOY_DURATION = 3000;
+const ENJOY_DURATION = 5000;
 
 const RamenScene = lazy(() => import("./RamenScene"));
 
