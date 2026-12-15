@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import type { SubmitEvent } from "react";
+import type { MouseEvent, SubmitEvent } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import type { Answer } from "./kanji/rounds";
 
 /**
- * A character or word in large with a line below it; its reading is typed in romaji. One per question:
- * a new one (new key) starts with an empty field. Used by "Kana lesen" and "Kanji lesen".
+ * A character or word in large with a line below it; its reading is typed in romaji. The same field stays for
+ * the whole round, so the keyboard on a phone stays open, and is emptied for the next question.
+ * Used by "Kana lesen" and "Kanji lesen".
  */
 export default function RomajiQuestion({ prompt, hint, answer, last, onAnswer, onNext }: {
     /** what is read, like か or 本 */
@@ -20,12 +21,20 @@ export default function RomajiQuestion({ prompt, hint, answer, last, onAnswer, o
     onNext: () => void;
 }) {
     const [typed, setTyped] = useState("");
+    const [answered, setAnswered] = useState(answer !== null);
+    if (answered !== (answer !== null)) {
+        setAnswered(answer !== null);
+        if (answer === null) setTyped("");
+    }
     const inputRef = useRef<HTMLInputElement>(null);
 
     // the field keeps the focus, also after "Weiß ich nicht": Enter checks, then goes on to the next question
     useEffect(() => {
         inputRef.current?.focus({ preventScroll: true });
     }, [answer]);
+
+    // a tap on a button would take the focus from the field and close the keyboard
+    const keepFocus = (event: MouseEvent) => event.preventDefault();
 
     const submit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -45,25 +54,25 @@ export default function RomajiQuestion({ prompt, hint, answer, last, onAnswer, o
                     type="text"
                     value={typed}
                     onChange={(event) => !answer && setTyped(event.target.value)}
-                    readOnly={answer !== null}
+                    aria-readonly={answer !== null}
                     placeholder="Lesung in Romaji"
                     aria-label="Lesung in Romaji"
                     autoComplete="off"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    enterKeyHint={answer ? "next" : "done"}
+                    enterKeyHint="enter"
                 />
                 {answer ? (
-                    <button type="submit" className="btn">
+                    <button type="submit" className="btn" onMouseDown={keepFocus}>
                         {last ? "Ergebnis" : <>Weiter <ArrowRight size={16} /></>}
                     </button>
                 ) : (
                     <>
-                        <button type="submit" className="btn" disabled={!typed.trim()}>
+                        <button type="submit" className="btn" disabled={!typed.trim()} onMouseDown={keepFocus}>
                             <Check size={16} /> Prüfen
                         </button>
-                        <button type="button" className="btn btn-secondary" onClick={() => onAnswer("")}>
+                        <button type="button" className="btn btn-secondary" onMouseDown={keepFocus} onClick={() => onAnswer("")}>
                             Weiß ich nicht
                         </button>
                     </>

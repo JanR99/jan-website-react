@@ -47,7 +47,6 @@ export default function KanaRound({ kana, practice, newLabel, onNew, onFinished 
             </ol>
 
             <RomajiQuestion
-                key={index}
                 prompt={current}
                 hint={toHiragana(current) === current ? "Hiragana" : "Katakana"}
                 answer={answer}

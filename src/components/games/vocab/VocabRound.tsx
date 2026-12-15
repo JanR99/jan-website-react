@@ -49,7 +49,6 @@ export default function VocabRound({ words, practice, newLabel, onNew, onFinishe
                 ))}
             </ol>
             <VocabQuestion
-                key={index}
                 word={word}
                 answer={answer}
                 last={index + 1 === words.length}

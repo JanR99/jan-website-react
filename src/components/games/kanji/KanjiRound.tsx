@@ -69,7 +69,6 @@ export default function KanjiRound({ words, allWords, choicePool, mode, practice
                 />
             ) : (
                 <RomajiQuestion
-                    key={index}
                     prompt={word.k}
                     hint={word.en}
                     answer={answer}
