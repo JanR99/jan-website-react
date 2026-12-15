@@ -7,7 +7,9 @@ import { mapLayout, travelFolderPath, type MapPin } from "../../utils/travel";
 import { zoomWithModifierWheel } from "./modifierWheelZoom";
 
 const TEXTURE_WIDTH = 2048;
-const PIN_RADIUS = 0.014;
+const PIN_RADIUS = 0.003;
+const PIN_COLOR = 0xffffff;
+const PIN_EDGE_COLOR = 0x2b211b;
 const CAMERA_DISTANCE = 3.6;
 
 /** The point on the globe (radius 1) for a place; matches the way SphereGeometry lays a world map around it. */
@@ -26,7 +28,6 @@ function pageColors() {
         land: color("--color-bg"),
         border: color("--color-border"),
         visited: color("--color-accent"),
-        pin: color("--color-accent-strong"),
     };
 }
 
@@ -127,17 +128,23 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
             () => {},
         );
 
-        const pinMaterial = new THREE.MeshBasicMaterial({ color: colors.pin });
-        const pinGeometry = new THREE.SphereGeometry(PIN_RADIUS, 12, 8);
+        const pinMaterial = new THREE.MeshBasicMaterial({ color: PIN_COLOR });
+        // a slightly bigger dark ball seen from inside gives the white pin its edge
+        const edgeMaterial = new THREE.MeshBasicMaterial({ color: PIN_EDGE_COLOR, side: THREE.BackSide });
+        const pinGeometry = new THREE.SphereGeometry(PIN_RADIUS, 16, 12);
         const pinMeshes = pins.map((pin) => {
             const mesh = new THREE.Mesh(pinGeometry, pinMaterial);
             mesh.position.copy(toVector(pin.stop.latitude, pin.stop.longitude, 1 + PIN_RADIUS / 2));
             mesh.userData.pin = pin;
+            const edge = new THREE.Mesh(pinGeometry, edgeMaterial);
+            edge.scale.setScalar(1.35);
+            edge.userData.pin = pin;
+            mesh.add(edge);
             scene.add(mesh);
             return mesh;
         });
 
-        const arcMaterial = new THREE.LineBasicMaterial({ color: colors.pin, transparent: true, opacity: 0.8 });
+        const arcMaterial = new THREE.LineBasicMaterial({ color: PIN_COLOR, transparent: true, opacity: 0.8 });
         for (const line of lines) {
             for (let i = 1; i < line.length; i++) {
                 const points = arc(toVector(line[i - 1].latitude, line[i - 1].longitude), toVector(line[i].latitude, line[i].longitude));
@@ -150,7 +157,6 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
         controls.enableDamping = true;
         controls.minDistance = 1.35;
         controls.maxDistance = 5;
-        controls.rotateSpeed = 0.6;
         controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         controls.autoRotateSpeed = 0.5;
         controls.addEventListener("start", () => {
@@ -175,7 +181,7 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
             const box = renderer.domElement.getBoundingClientRect();
             const pointer = new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
             raycaster.setFromCamera(pointer, camera);
-            const hit = raycaster.intersectObjects([globe, ...pinMeshes], false)[0];
+            const hit = raycaster.intersectObjects([globe, ...pinMeshes], true)[0];
             return (hit?.object.userData.pin as MapPin | undefined) ?? null;
         };
         let downAt: { x: number; y: number } | null = null;
@@ -200,6 +206,8 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
         renderer.domElement.addEventListener("pointerleave", () => setHovered(null));
 
         renderer.setAnimationLoop(() => {
+            // close to the globe a drag turns it slower, so it doesn't fly past
+            controls.rotateSpeed = 0.6 * Math.min(1, (camera.position.length() - 1) / (CAMERA_DISTANCE - 1));
             controls.update();
             renderer.render(scene, camera);
         });
@@ -214,7 +222,7 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
                 if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose();
             });
             material.map?.dispose();
-            [material, pinMaterial, arcMaterial].forEach((m) => m.dispose());
+            [material, pinMaterial, edgeMaterial, arcMaterial].forEach((m) => m.dispose());
             renderer.dispose();
             renderer.domElement.remove();
         };
