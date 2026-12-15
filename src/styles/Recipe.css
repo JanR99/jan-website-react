@@ -168,7 +168,7 @@
     border: 2px solid var(--color-border);
     border-radius: 6px;
     color: transparent;
-    transition: all var(--transition);
+    transition: background-color var(--transition), border-color var(--transition), color var(--transition);
 }
 
 .ingredient-item:hover .ingredient-check {

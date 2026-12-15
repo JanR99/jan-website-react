@@ -307,7 +307,7 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: all var(--transition);
+    transition: background-color var(--transition), border-color var(--transition), color var(--transition);
 }
 
 .chip:hover {
