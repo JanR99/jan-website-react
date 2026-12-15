@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { lazy, Suspense, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { reloadRecipes, useRecipes } from '../hooks/useRecipes';
 import { useFavorites } from '../hooks/useFavorites';
@@ -9,10 +9,12 @@ import PageHeader from './layout/PageHeader';
 import RecipeCard from './RecipeCard';
 import BackToTop from './ui/BackToTop';
 import LoadError from './ui/LoadError';
-import { Heart, Search, Utensils, X } from "lucide-react";
+import { Heart, Search, X } from "lucide-react";
 import '../styles/Cookbook.css';
 
 const DIETS: Diet[] = ['alle', 'vegetarisch', 'vegan'];
+
+const RamenScene = lazy(() => import('./RamenScene'));
 
 const Cookbook: React.FC = () => {
     const { recipes, loading, error } = useRecipes();
@@ -136,7 +138,7 @@ const Cookbook: React.FC = () => {
                 </div>
             ) : (
                 <div className="card empty-state">
-                    <span className="empty-state-icon"><Utensils size={26} /></span>
+                    <Suspense fallback={<div className="ramen-scene" />}><RamenScene empty /></Suspense>
                     <h3>Keine passenden Rezepte</h3>
                     <p>
                         {favoritesOnly && favorites.length === 0
