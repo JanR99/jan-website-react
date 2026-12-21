@@ -85,6 +85,7 @@ function UsersRoles() {
 
                 {roleEdit && (
                     <RoleForm
+                        key={roleEdit.role?.id ?? "new"}
                         role={roleEdit.role}
                         onCancel={() => setRoleEdit(null)}
                         onSaved={(saved) => {
@@ -217,6 +218,7 @@ function UsersRoles() {
                 onClose={() => setRoleToDelete(null)}
                 onDeleted={(role) => {
                     setRoleToDelete(null);
+                    setRoleEdit((current) => (current?.role?.id === role.id ? null : current));
                     done(`Rolle „${role.name}“ wurde gelöscht.`);
                 }}
             />
