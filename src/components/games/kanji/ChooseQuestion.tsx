@@ -27,8 +27,12 @@ export default function ChooseQuestion({ word, choicePool, answer, last, onChoos
     }, [answer]);
 
     const onKey = useEffectEvent((event: KeyboardEvent) => {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const target = event.target instanceof HTMLElement ? event.target : null;
+        if (target?.closest("input, textarea, select, [contenteditable]")) return;
+        if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
         const number = Number(event.key);
-        if (!event.ctrlKey && !event.metaKey && !event.altKey && number >= 1 && number <= choices.length) {
+        if (Number.isInteger(number) && number >= 1 && number <= choices.length) {
             onChoose(choices[number - 1].k);
         }
     });
