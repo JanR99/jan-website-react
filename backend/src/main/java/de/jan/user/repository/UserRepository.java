@@ -13,6 +13,7 @@ import de.jan.util.TextRules;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
@@ -25,6 +26,7 @@ public class UserRepository {
 
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$");
     private static final int PASSWORD_MIN_LENGTH = 8;
+    private static final int PASSWORD_MAX_BYTES = 72;
     private static final int NAME_MAX_LENGTH = 100;
     private static final int EMAIL_MAX_LENGTH = 254;
     public static final String NOT_CONFIRMED = "Email address not confirmed";
@@ -189,6 +191,10 @@ public class UserRepository {
     private static void validatePassword(String password) {
         if (password == null || password.length() < PASSWORD_MIN_LENGTH) {
             throw new EntityStateException("Invalid password: passwords need to be at least " + PASSWORD_MIN_LENGTH + " characters long");
+        }
+        // Bcrypt rejects passwords longer than 72 UTF-8 bytes
+        if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTES) {
+            throw new EntityStateException("Invalid password: passwords can be at most " + PASSWORD_MAX_BYTES + " bytes long");
         }
     }
 
