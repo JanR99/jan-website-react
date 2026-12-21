@@ -3,7 +3,7 @@ import type { SubmitEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import PageHeader from "../layout/PageHeader";
 import UserController from "../../controller/UserController.ts";
-import { handleApiError } from "../../controller/util/ErrorHandler.ts";
+import { handleApiError, isBadRequest } from "../../controller/util/ErrorHandler.ts";
 import { useAuth } from "./AuthContext.tsx";
 import FormError from "../ui/FormError";
 import Spinner from "../ui/Spinner";
@@ -15,29 +15,47 @@ function confirmOnce(token: string): Promise<void> {
     if (!confirmation) {
         confirmation = UserController.confirmEmail({ token });
         confirmations.set(token, confirmation);
+        // transient failures (e.g. cold start 503 or offline) must stay retryable
+        confirmation.catch((error) => {
+            if (!isBadRequest(error) && confirmations.get(token) === confirmation) {
+                confirmations.delete(token);
+            }
+        });
     }
     return confirmation;
 }
+
+type ConfirmResult =
+    | { token: string; attempt: number; status: "ok" | "invalid" }
+    | { token: string; attempt: number; status: "error"; message: string };
 
 export default function EmailConfirmPage() {
     const [searchParams] = useSearchParams();
     const token = searchParams.get("token") ?? "";
     const { openAuthDialog } = useAuth();
-    const [result, setResult] = useState<{ token: string; failed: boolean } | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [result, setResult] = useState<ConfirmResult | null>(null);
 
     useEffect(() => {
         if (!token) return;
         let active = true;
         confirmOnce(token).then(
-            () => active && setResult({ token, failed: false }),
-            () => active && setResult({ token, failed: true }),
+            () => active && setResult({ token, attempt, status: "ok" }),
+            (error) => {
+                if (!active) return;
+                if (isBadRequest(error)) {
+                    setResult({ token, attempt, status: "invalid" });
+                } else {
+                    setResult({ token, attempt, status: "error", message: handleApiError(error) });
+                }
+            },
         );
         return () => {
             active = false;
         };
-    }, [token]);
+    }, [token, attempt]);
 
-    const done = result?.token === token ? result : null;
+    const done = result?.token === token && result.attempt === attempt ? result : null;
 
     return (
         <div className="container password-reset">
@@ -48,8 +66,15 @@ export default function EmailConfirmPage() {
                     <FormError message="Dieser Link ist unvollständig. Öffne bitte den Link aus der Mail noch einmal." />
                 ) : !done ? (
                     <Spinner />
-                ) : done.failed ? (
+                ) : done.status === "invalid" ? (
                     <ResendForm />
+                ) : done.status === "error" ? (
+                    <div className="auth-form">
+                        <FormError message={done.message} />
+                        <button type="button" className="btn btn-block" onClick={() => setAttempt((n) => n + 1)}>
+                            Erneut versuchen
+                        </button>
+                    </div>
                 ) : (
                     <div className="auth-form">
                         <p className="form-message form-message--success" role="status">

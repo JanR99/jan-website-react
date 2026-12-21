@@ -33,6 +33,12 @@ export function handleApiError(error: unknown): string {
     return "Gerade nicht verfügbar. Bitte später erneut versuchen.";
 }
 
+/** true if the backend rejected the request itself, e.g. an invalid or expired confirmation link */
+export function isBadRequest(error: unknown): boolean {
+    const err = error as { status?: number; response?: { status?: number } } | null | undefined;
+    return (err?.response?.status ?? err?.status) === 400;
+}
+
 /** true if the backend refused it even though the login is right, e.g. an account whose email address isn't confirmed yet */
 export function isForbidden(error: unknown): boolean {
     const err = error as { status?: number; response?: { status?: number } } | null | undefined;
