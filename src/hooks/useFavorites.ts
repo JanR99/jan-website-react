@@ -4,12 +4,20 @@ import FavoritesController from "../controller/FavoritesController";
 
 const EMPTY: number[] = [];
 
-let snapshot: number[] = EMPTY;
-let owner: string | null = null;
+interface FavoritesState {
+    owner: string | null;
+    items: number[];
+    loading: boolean;
+    error: boolean;
+}
+
+const INITIAL: FavoritesState = { owner: null, items: EMPTY, loading: false, error: false };
+
+let state: FavoritesState = INITIAL;
 const listeners = new Set<() => void>();
 
-function emit(next: number[]) {
-    snapshot = next;
+function emit(next: FavoritesState) {
+    state = next;
     listeners.forEach((listener) => listener());
 }
 
@@ -18,19 +26,22 @@ function subscribe(listener: () => void) {
     return () => listeners.delete(listener);
 }
 
-function loadFor(email: string | null) {
-    if (owner === email) return;
-    owner = email;
-    emit(EMPTY);
-    if (!email) return;
+function loadFor(email: string | null, force = false) {
+    if (!force && state.owner === email && !state.error) return;
+    if (!email) {
+        if (state !== INITIAL) emit(INITIAL);
+        return;
+    }
+    if (state.owner === email && state.loading) return;
+
+    emit({ owner: email, items: state.owner === email ? state.items : EMPTY, loading: true, error: false });
 
     FavoritesController.getFavorites()
         .then((favorites) => {
-            if (owner === email) emit(favorites);
+            if (state.owner === email) emit({ owner: email, items: favorites, loading: false, error: false });
         })
         .catch(() => {
-            // leave the list empty; the next component that mounts retries
-            if (owner === email) owner = null;
+            if (state.owner === email) emit({ owner: email, items: state.items, loading: false, error: true });
         });
 }
 
@@ -42,7 +53,15 @@ export function useFavorites() {
         loadFor(email);
     }, [email]);
 
-    const favorites = useSyncExternalStore(subscribe, () => (owner === email ? snapshot : EMPTY));
+    const current = useSyncExternalStore(subscribe, () => state);
+    const matchesOwner = current.owner === email;
+    const favorites = matchesOwner ? current.items : EMPTY;
+    const loading = email !== null && (!matchesOwner || current.loading);
+    const error = matchesOwner && current.error;
+
+    const reload = useCallback(() => {
+        loadFor(email, true);
+    }, [email]);
 
     const isFavorite = useCallback((recipeId: number) => favorites.includes(recipeId), [favorites]);
 
@@ -52,9 +71,10 @@ export function useFavorites() {
             return;
         }
 
-        const previous = snapshot;
+        const previous = state.owner === email ? state.items : EMPTY;
         const remove = previous.includes(recipeId);
-        emit(remove ? previous.filter((id) => id !== recipeId) : [...previous, recipeId]);
+        const optimistic = remove ? previous.filter((id) => id !== recipeId) : [...previous, recipeId];
+        emit({ owner: email, items: optimistic, loading: false, error: false });
 
         const request = remove
             ? FavoritesController.removeFavorite(recipeId)
@@ -62,12 +82,12 @@ export function useFavorites() {
 
         request
             .then((serverList) => {
-                if (owner === email) emit(serverList);
+                if (state.owner === email) emit({ owner: email, items: serverList, loading: false, error: false });
             })
             .catch(() => {
-                if (owner === email) emit(previous);
+                if (state.owner === email) emit({ owner: email, items: previous, loading: false, error: false });
             });
     }, [isAuthenticated, email, openAuthDialog]);
 
-    return { favorites, isFavorite, toggleFavorite };
+    return { favorites, loading, error, reload, isFavorite, toggleFavorite };
 }

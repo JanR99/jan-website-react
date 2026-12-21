@@ -24,30 +24,44 @@ export default function GamesSection() {
     const vocab = useVocabStats();
     const vocabMistakes = useVocabMistakes();
 
-    if (crossword.failed || kanji.failed || kanjiMistakes.failed || kana.failed || kanaMistakes.failed || vocab.failed || vocabMistakes.failed) {
-        const retry = () => {
-            if (crossword.failed) crossword.reload();
-            if (kanji.failed) kanji.reload();
-            if (kanjiMistakes.failed) kanjiMistakes.reload();
-            if (kana.failed) kana.reload();
-            if (kanaMistakes.failed) kanaMistakes.reload();
-            if (vocab.failed) vocab.reload();
-            if (vocabMistakes.failed) vocabMistakes.reload();
-        };
-        return <LoadError message="Deine Bilanz konnte nicht geladen werden." onRetry={retry} />;
-    }
+    const settled =
+        (crossword.stats !== null || crossword.failed)
+        && (kanji.stats !== null || kanji.failed)
+        && (kanjiMistakes.mistakes !== null || kanjiMistakes.failed)
+        && (kana.stats !== null || kana.failed)
+        && (kanaMistakes.mistakes !== null || kanaMistakes.failed)
+        && (vocab.stats !== null || vocab.failed)
+        && (vocabMistakes.mistakes !== null || vocabMistakes.failed);
 
-    if (!crossword.stats || !kanji.stats || !kanjiMistakes.mistakes || !kana.stats || !kanaMistakes.mistakes
-        || !vocab.stats || !vocabMistakes.mistakes) {
+    if (!settled) {
         return <Spinner />;
     }
 
-    const playedCrossword = crossword.stats.solved > 0 || crossword.stats.words > 0;
-    const playedKanji = kanji.stats.rounds > 0 || kanjiMistakes.mistakes.length > 0;
-    const playedKana = kana.stats.rounds > 0 || kanaMistakes.mistakes.length > 0;
-    const playedVocab = vocab.stats.rounds > 0 || vocabMistakes.mistakes.length > 0;
+    const allStatsFailed = crossword.failed && kanji.failed && kana.failed && vocab.failed;
+    if (allStatsFailed) {
+        const retryAll = () => {
+            crossword.reload();
+            kanji.reload();
+            if (kanjiMistakes.failed) kanjiMistakes.reload();
+            kana.reload();
+            if (kanaMistakes.failed) kanaMistakes.reload();
+            vocab.reload();
+            if (vocabMistakes.failed) vocabMistakes.reload();
+        };
+        return <LoadError message="Deine Bilanz konnte nicht geladen werden." onRetry={retryAll} />;
+    }
 
-    if (!playedCrossword && !playedKanji && !playedKana && !playedVocab) {
+    const anyFailed =
+        crossword.failed || kanji.failed || kanjiMistakes.failed
+        || kana.failed || kanaMistakes.failed
+        || vocab.failed || vocabMistakes.failed;
+
+    const playedCrossword = crossword.stats !== null && (crossword.stats.solved > 0 || crossword.stats.words > 0);
+    const playedKanji = (kanji.stats !== null && kanji.stats.rounds > 0) || (kanjiMistakes.mistakes !== null && kanjiMistakes.mistakes.length > 0);
+    const playedKana = (kana.stats !== null && kana.stats.rounds > 0) || (kanaMistakes.mistakes !== null && kanaMistakes.mistakes.length > 0);
+    const playedVocab = (vocab.stats !== null && vocab.stats.rounds > 0) || (vocabMistakes.mistakes !== null && vocabMistakes.mistakes.length > 0);
+
+    if (!anyFailed && !playedCrossword && !playedKanji && !playedKana && !playedVocab) {
         return (
             <div className="card empty-state">
                 <span className="empty-state-icon"><Gamepad2 size={26} /></span>
@@ -65,7 +79,9 @@ export default function GamesSection() {
 
     return (
         <>
-            {playedCrossword && (
+            {crossword.failed ? (
+                <LoadError message="Deine Bilanz für „Kreuzworträtsel“ konnte nicht geladen werden." onRetry={crossword.reload} />
+            ) : playedCrossword && crossword.stats && (
                 <>
                     <CrosswordStatsTable stats={crossword.stats} title="Kreuzworträtsel" />
                     <p className="account-games-play">
@@ -73,10 +89,15 @@ export default function GamesSection() {
                     </p>
                 </>
             )}
-            {playedKana && (
+
+            {kana.failed ? (
+                <LoadError message="Deine Bilanz für „Kana lesen“ konnte nicht geladen werden." onRetry={kana.reload} />
+            ) : (playedKana || kanaMistakes.failed) && (
                 <>
-                    <KanaStatsTable stats={kana.stats} title="Kana lesen" />
-                    {kanaMistakes.mistakes.length > 0 && (
+                    {kana.stats && (playedKana || kana.stats.rounds > 0) && <KanaStatsTable stats={kana.stats} title="Kana lesen" />}
+                    {kanaMistakes.failed ? (
+                        <LoadError message="Deine Fehlerliste für „Kana lesen“ konnte nicht geladen werden." onRetry={kanaMistakes.reload} />
+                    ) : kanaMistakes.mistakes && kanaMistakes.mistakes.length > 0 && (
                         <MistakesList
                             mistakes={kanaMistakes.mistakes.map(({ kana, wrong, rightInRow }) => ({ ...kanaItem(kana), wrong, rightInRow }))}
                             intro="Zeichen, die du falsch gelesen hast. Zweimal in Folge richtig, und ein Zeichen ist wieder runter."
@@ -84,15 +105,22 @@ export default function GamesSection() {
                             onRemove={kanaMistakes.remove}
                         />
                     )}
-                    <p className="account-games-play">
-                        <Link to={KANA_PATH} className="btn">Weiterspielen</Link>
-                    </p>
+                    {playedKana && (
+                        <p className="account-games-play">
+                            <Link to={KANA_PATH} className="btn">Weiterspielen</Link>
+                        </p>
+                    )}
                 </>
             )}
-            {playedKanji && (
+
+            {kanji.failed ? (
+                <LoadError message="Deine Bilanz für „Kanji lesen“ konnte nicht geladen werden." onRetry={kanji.reload} />
+            ) : (playedKanji || kanjiMistakes.failed) && (
                 <>
-                    <KanjiStatsTable stats={kanji.stats} title="Kanji lesen" />
-                    {kanjiMistakes.mistakes.length > 0 && (
+                    {kanji.stats && (playedKanji || kanji.stats.rounds > 0) && <KanjiStatsTable stats={kanji.stats} title="Kanji lesen" />}
+                    {kanjiMistakes.failed ? (
+                        <LoadError message="Deine Fehlerliste für „Kanji lesen“ konnte nicht geladen werden." onRetry={kanjiMistakes.reload} />
+                    ) : kanjiMistakes.mistakes && kanjiMistakes.mistakes.length > 0 && (
                         <MistakesList
                             mistakes={kanjiMistakes.mistakes.map(({ word, reading, meaning, wrong, rightInRow }) => ({
                                 ...kanjiItem({ k: word, r: reading, en: meaning }),
@@ -104,15 +132,22 @@ export default function GamesSection() {
                             onRemove={kanjiMistakes.remove}
                         />
                     )}
-                    <p className="account-games-play">
-                        <Link to={KANJI_PATH} className="btn">Weiterspielen</Link>
-                    </p>
+                    {playedKanji && (
+                        <p className="account-games-play">
+                            <Link to={KANJI_PATH} className="btn">Weiterspielen</Link>
+                        </p>
+                    )}
                 </>
             )}
-            {playedVocab && (
+
+            {vocab.failed ? (
+                <LoadError message="Deine Bilanz für „Vokabeln“ konnte nicht geladen werden." onRetry={vocab.reload} />
+            ) : (playedVocab || vocabMistakes.failed) && (
                 <>
-                    <VocabStatsTable stats={vocab.stats} title="Vokabeln" />
-                    {vocabMistakes.mistakes.length > 0 && (
+                    {vocab.stats && (playedVocab || vocab.stats.rounds > 0) && <VocabStatsTable stats={vocab.stats} title="Vokabeln" />}
+                    {vocabMistakes.failed ? (
+                        <LoadError message="Deine Fehlerliste für „Vokabeln“ konnte nicht geladen werden." onRetry={vocabMistakes.reload} />
+                    ) : vocabMistakes.mistakes && vocabMistakes.mistakes.length > 0 && (
                         <MistakesList
                             mistakes={vocabMistakes.mistakes.map(({ word, reading, meaning, wrong, rightInRow }) => ({
                                 ...vocabItem({ word, reading, meaning }),
@@ -124,9 +159,11 @@ export default function GamesSection() {
                             onRemove={vocabMistakes.remove}
                         />
                     )}
-                    <p className="account-games-play">
-                        <Link to={VOCAB_PATH} className="btn">Weiterspielen</Link>
-                    </p>
+                    {playedVocab && (
+                        <p className="account-games-play">
+                            <Link to={VOCAB_PATH} className="btn">Weiterspielen</Link>
+                        </p>
+                    )}
                 </>
             )}
         </>

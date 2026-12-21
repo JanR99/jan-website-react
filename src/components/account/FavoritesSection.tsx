@@ -1,17 +1,26 @@
 import { Link } from "react-router-dom";
 import { useFavorites } from "../../hooks/useFavorites";
-import { useRecipes } from "../../hooks/useRecipes";
+import { reloadRecipes, useRecipes } from "../../hooks/useRecipes";
 import RecipeCard from "../RecipeCard";
 import { Heart } from "lucide-react";
+import LoadError from "../ui/LoadError";
 import Spinner from "../ui/Spinner";
 import "../../styles/Cookbook.css";
 
 export default function FavoritesSection() {
-    const { favorites } = useFavorites();
-    const { recipes, loading } = useRecipes();
+    const { favorites, loading: favoritesLoading, error: favoritesError, reload: reloadFavorites } = useFavorites();
+    const { recipes, loading: recipesLoading, error: recipesError } = useRecipes();
     const favoriteRecipes = recipes.filter((r) => favorites.includes(r.id));
 
-    if (loading) {
+    if (favoritesError || (recipesError && recipes.length === 0)) {
+        const retry = () => {
+            if (favoritesError) reloadFavorites();
+            if (recipesError) void reloadRecipes();
+        };
+        return <LoadError message="Deine Favoriten konnten nicht geladen werden." onRetry={retry} />;
+    }
+
+    if (favoritesLoading || recipesLoading) {
         return <Spinner />;
     }
 
