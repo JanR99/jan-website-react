@@ -34,7 +34,7 @@ export default function MistakesList({ mistakes, intro, practicePath, onRemove }
                             {mistake.meaning && <span className="muted">{mistake.meaning}</span>}
                         </span>
                         <span className="kanji-mistakes-count muted">
-                            {mistake.wrong}× falsch{mistake.rightInRow > 0 && ", 1× richtig"}
+                            {mistake.wrong}× falsch{mistake.rightInRow > 0 && `, ${mistake.rightInRow}× richtig`}
                         </span>
                         <button
                             type="button"

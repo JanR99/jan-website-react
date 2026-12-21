@@ -57,7 +57,17 @@ export default function KanaKeyboard({ katakana, onKey, onErase }: {
                         {label}
                     </button>
                 ))}
-                <button type="button" className="kana-key" onClick={() => onKey("ー")} aria-label="Langer Vokal ー">ー</button>
+                <button
+                    type="button"
+                    className="kana-key"
+                    onClick={() => {
+                        onKey("ー");
+                        setArmed(null);
+                    }}
+                    aria-label="Langer Vokal ー"
+                >
+                    ー
+                </button>
                 <button type="button" className="kana-key kana-key--erase" onClick={onErase} title="Löschen" aria-label="Löschen">
                     <Delete size={18} />
                 </button>

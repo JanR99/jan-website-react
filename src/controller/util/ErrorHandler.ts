@@ -1,9 +1,9 @@
 export function handleApiError(error: unknown): string {
     const err = error as {
         response?: { body?: unknown; data?: unknown; text?: string };
-    };
+    } | null | undefined;
 
-    const body = err.response?.body ?? err.response?.data;
+    const body = err?.response?.body ?? err?.response?.data;
 
     if (typeof body === "string" && body.trim().length > 0) {
         return body;
@@ -16,7 +16,7 @@ export function handleApiError(error: unknown): string {
         }
     }
 
-    const text = err.response?.text;
+    const text = err?.response?.text;
     if (typeof text === "string" && text.trim().length > 0) {
         try {
             const parsed = JSON.parse(text);

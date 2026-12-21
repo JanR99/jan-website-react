@@ -64,7 +64,8 @@ export function isRightKana(typed: string, kana: string): boolean {
     const input = typed.trim().toLowerCase().replace(/\s/g, "");
     if (!input) return false;
     const target = toHiragana(kana);
-    if (isKana(input)) return toHiragana(input) === target;
+    const matches = (candidate: string) => candidate === target || candidate === SOUNDS_LIKE[target];
+    if (isKana(input)) return matches(toHiragana(input));
     const typedKana = [toHiragana(input), toHiragana(input, { IMEMode: true })];
-    return typedKana.some((candidate) => candidate === target || candidate === SOUNDS_LIKE[target]);
+    return typedKana.some(matches);
 }

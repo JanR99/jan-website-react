@@ -177,7 +177,7 @@ const RecipeView: React.FC<{ recipe: Recipe; recipes: Recipe[] }> = ({ recipe, r
                                 <Minus size={18} />
                             </button>
                             <output aria-live="polite">{portions}</output>
-                            <button type="button" onClick={() => changePortions(1)} aria-label="Mehr Portionen">
+                            <button type="button" onClick={() => changePortions(1)} disabled={portions >= 99} aria-label="Mehr Portionen">
                                 <Plus size={18} />
                             </button>
                         </div>

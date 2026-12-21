@@ -27,7 +27,7 @@ export default function RecipeEditor({ recipe, allRecipes, onCancel, onSaved }: 
     const [image, setImage] = useState(recipe?.image ?? "");
     const [portions, setPortions] = useState(String(recipe?.defaultPortions ?? 2));
     const [cuisine, setCuisine] = useState(recipe?.cuisine ?? "");
-    const [tags, setTags] = useState<RecipeTag[]>(recipe?.tags ?? []);
+    const [tags, setTags] = useState<RecipeTag[]>(() => ALL_TAGS.filter((tag) => recipe?.tags?.includes(tag)));
     const [ingredients, setIngredients] = useState((recipe?.ingredients ?? []).join("\n"));
     const [preparation, setPreparation] = useState((recipe?.preparation ?? []).join("\n"));
     const [related, setRelated] = useState<number[]>(recipe?.relatedRecipeIds ?? []);
@@ -84,7 +84,8 @@ export default function RecipeEditor({ recipe, allRecipes, onCancel, onSaved }: 
             const saved = recipe
                 ? await RecipeController.updateRecipe(recipe.id, request)
                 : await RecipeController.createRecipe(request);
-            await reloadRecipes();
+            // the recipe is already saved on the server; a failed list refresh must not leave the form open in create mode
+            await reloadRecipes().catch(() => undefined);
             onSaved(saved);
         } catch (err) {
             setError(handleApiError(err));
@@ -152,7 +153,9 @@ export default function RecipeEditor({ recipe, allRecipes, onCancel, onSaved }: 
                                     className="chip"
                                     aria-pressed={active}
                                     onClick={() =>
-                                        setTags((prev) => (active ? prev.filter((t) => t !== tag) : [...prev, tag]))
+                                        setTags((prev) =>
+                                            ALL_TAGS.filter((t) => (t === tag ? !prev.includes(tag) : prev.includes(t)))
+                                        )
                                     }
                                 >
                                     {RECIPE_TAGS[tag]}

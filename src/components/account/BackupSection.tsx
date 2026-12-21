@@ -18,8 +18,8 @@ function saveFile(file: Blob, name: string) {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    // not right away: the browser may not have started the download yet
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // not right away: large photo backups can take a moment before the browser begins saving
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**

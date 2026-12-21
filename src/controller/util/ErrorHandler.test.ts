@@ -70,6 +70,8 @@ describe('handleApiError', () => {
         expect(handleApiError({})).toBe(FALLBACK);
         expect(handleApiError(new Error('Failed to fetch'))).toBe(FALLBACK);
         expect(handleApiError('boom')).toBe(FALLBACK);
+        expect(handleApiError(null)).toBe(FALLBACK);
+        expect(handleApiError(undefined)).toBe(FALLBACK);
     });
 });
 
