@@ -24,6 +24,7 @@ export default function Sakura() {
     const [done, setDone] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
     useEffect(() => {
+        if (done) return;
         const container = containerRef.current;
         if (!container) return;
         let renderer: THREE.WebGLRenderer;
@@ -66,6 +67,11 @@ export default function Sakura() {
         const start = performance.now();
         renderer.setAnimationLoop(() => {
             const t = (performance.now() - start) / 1000;
+            if (t >= DURATION) {
+                renderer.setAnimationLoop(null);
+                setDone(true);
+                return;
+            }
             for (const petal of petals) {
                 const { x, delay, fall, sway, spin, phase } = petal.userData;
                 const age = Math.max(0, t - delay);
@@ -73,10 +79,9 @@ export default function Sakura() {
                 petal.position.y = height / 2 + 0.5 - age * fall;
                 petal.rotation.set(age * spin.x, age * spin.y, age * spin.z);
                 // fading out towards the end
-                (petal.material as THREE.MeshBasicMaterial).opacity = Math.min(1, (DURATION - t) / 1);
+                (petal.material as THREE.MeshBasicMaterial).opacity = Math.min(1, DURATION - t);
             }
             renderer.render(scene, camera);
-            if (t > DURATION) setDone(true);
         });
 
         return () => {
@@ -86,7 +91,7 @@ export default function Sakura() {
             renderer.dispose();
             renderer.domElement.remove();
         };
-    }, []);
+    }, [done]);
 
     return done ? null : <div ref={containerRef} className="sakura" aria-hidden="true" />;
 }
