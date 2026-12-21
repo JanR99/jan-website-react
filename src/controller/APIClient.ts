@@ -15,6 +15,12 @@ class APIClient {
 
     private token: string | null = null;
     private apisPromise: Promise<any> | null = null;
+    private loadedListeners = new Set<(apis: any) => void>();
+
+    onLoaded(listener: (apis: any) => void): () => void {
+        this.loadedListeners.add(listener);
+        return () => this.loadedListeners.delete(listener);
+    }
 
     private get apis(): Promise<any> {
         if (!this.apisPromise) {
@@ -69,7 +75,7 @@ class APIClient {
                 )
         );
 
-        return Object.fromEntries(
+        const loaded = Object.fromEntries(
             Object.entries(apis).map(
                 ([tag, apiMethods]: [string, any]) => [
                     tag,
@@ -95,6 +101,8 @@ class APIClient {
                 ]
             )
         );
+        this.loadedListeners.forEach((listener) => listener(loaded));
+        return loaded;
     }
 
     setToken(token: string | null) {

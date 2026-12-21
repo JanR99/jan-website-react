@@ -12,25 +12,39 @@ interface DialogProps {
     children: ReactNode;
 }
 
+const INITIAL_FOCUS =
+    "input:not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(.dialog-close):not(:disabled)";
+
 export default function Dialog({ open, onClose, labelledBy, className = "", children }: DialogProps) {
     const panelRef = useRef<HTMLDivElement>(null);
+    const onCloseRef = useRef(onClose);
     useBodyScrollLock(open);
+
+    useEffect(() => {
+        onCloseRef.current = onClose;
+    }, [onClose]);
 
     useEffect(() => {
         if (!open) return;
         const previouslyFocused = document.activeElement as HTMLElement | null;
-        const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onCloseRef.current();
+        };
         document.addEventListener("keydown", onKey);
 
-        requestAnimationFrame(() => {
-            panelRef.current?.querySelector<HTMLElement>("input, button:not(.dialog-close)")?.focus();
+        const frame = requestAnimationFrame(() => {
+            const target =
+                panelRef.current?.querySelector<HTMLElement>(INITIAL_FOCUS) ??
+                panelRef.current?.querySelector<HTMLElement>(".dialog-close");
+            target?.focus();
         });
 
         return () => {
+            cancelAnimationFrame(frame);
             document.removeEventListener("keydown", onKey);
             previouslyFocused?.focus?.();
         };
-    }, [open, onClose]);
+    }, [open]);
 
     if (!open) return null;
 

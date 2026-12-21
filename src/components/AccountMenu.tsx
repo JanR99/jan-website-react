@@ -13,13 +13,19 @@ export default function AccountMenu() {
     const [open, setOpen] = useState(false);
     const [openedOn, setOpenedOn] = useState(pathname);
     const rootRef = useRef<HTMLDivElement>(null);
+    const triggerRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         if (!open) return;
         const onClick = (event: MouseEvent) => {
             if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
         };
-        const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setOpen(false);
+                triggerRef.current?.focus();
+            }
+        };
         document.addEventListener("mousedown", onClick);
         document.addEventListener("keydown", onKey);
         return () => {
@@ -47,6 +53,7 @@ export default function AccountMenu() {
     return (
         <div className="account-menu" ref={rootRef}>
             <button
+                ref={triggerRef}
                 type="button"
                 className="account-trigger"
                 onClick={() => setOpen((v) => !v)}
@@ -70,7 +77,12 @@ export default function AccountMenu() {
 
                     <nav className="account-dropdown-list" aria-label="Konto">
                         {items.map((section) => (
-                            <Link key={section.path} to={accountSectionPath(section)} className="account-dropdown-item">
+                            <Link
+                                key={section.path}
+                                to={accountSectionPath(section)}
+                                className="account-dropdown-item"
+                                onClick={() => setOpen(false)}
+                            >
                                 <section.icon size={18} />
                                 {section.label}
                                 <SectionCount section={section} />

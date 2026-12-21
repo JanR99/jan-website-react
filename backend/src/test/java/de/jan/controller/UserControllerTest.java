@@ -51,6 +51,7 @@ class UserControllerTest extends ControllerTest {
     private static final String NAME_EMPTY = "First- and Surname must not be empty";
     private static final String NAME_TOO_LONG = "First- and Surname must be at most 100 characters long";
     private static final String PASSWORD_TOO_SHORT = "Invalid password: passwords need to be at least 8 characters long";
+    private static final String PASSWORD_TOO_LONG = "Invalid password: passwords can be at most 72 bytes long";
     private static final String LOCKOUT = "You cannot take away your own permission to manage users";
 
     private static final long TWO_HOURS = 2 * 60 * 60;
@@ -185,6 +186,25 @@ class UserControllerTest extends ControllerTest {
                             .content(registerBody(EMAIL, "short")))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().string(PASSWORD_TOO_SHORT));
+        }
+
+        @Test
+        void withTooLongPassword_returns400() throws Exception {
+            register(EMAIL, "a".repeat(73))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(PASSWORD_TOO_LONG));
+
+            // 37 umlauts are 74 UTF-8 bytes
+            register(EMAIL, "ä".repeat(37))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(PASSWORD_TOO_LONG));
+        }
+
+        @Test
+        void withPasswordOf72Bytes_returnsTheNewUser() throws Exception {
+            register("ascii@example.com", "a".repeat(72)).andExpect(status().isOk());
+            // 36 umlauts are exactly 72 UTF-8 bytes
+            register("umlaut@example.com", "ä".repeat(36)).andExpect(status().isOk());
         }
 
         @Test
@@ -685,6 +705,18 @@ class UserControllerTest extends ControllerTest {
         }
 
         @Test
+        void withTooLongPassword_returns400AndKeepsTheTokenValid() throws Exception {
+            User user = registered(EMAIL);
+            storeResetToken(user, "valid-token", minutesFromNow(30));
+
+            resetPassword("valid-token", "a".repeat(73))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(PASSWORD_TOO_LONG));
+
+            resetPassword("valid-token", "new-password").andExpect(status().isNoContent());
+        }
+
+        @Test
         void withoutToken_returns400() throws Exception {
             mockMvc.perform(post("/api/users/resetPassword")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -854,6 +886,17 @@ class UserControllerTest extends ControllerTest {
             changePassword(bearer(user), PASSWORD, "short")
                     .andExpect(status().isBadRequest())
                     .andExpect(content().string(PASSWORD_TOO_SHORT));
+
+            login(EMAIL, PASSWORD).andExpect(status().isOk());
+        }
+
+        @Test
+        void withTooLongNewPassword_returns400AndKeepsThePassword() throws Exception {
+            User user = registered(EMAIL);
+
+            changePassword(bearer(user), PASSWORD, "a".repeat(73))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(content().string(PASSWORD_TOO_LONG));
 
             login(EMAIL, PASSWORD).andExpect(status().isOk());
         }

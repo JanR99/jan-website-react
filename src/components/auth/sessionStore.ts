@@ -55,16 +55,42 @@ export function needsRenewal(token: string): boolean {
     return staysLoggedIn(token) && typeof iat === "number" && Date.now() - iat * 1000 >= ONE_DAY;
 }
 
+function isSession(value: unknown): value is Session {
+    if (value === null || typeof value !== "object") return false;
+    const { token, user } = value as { token?: unknown; user?: unknown };
+    if (typeof token !== "string" || token.length === 0) return false;
+    if (user === null || typeof user !== "object") return false;
+    const { id, email, firstname, lastname } = user as Record<string, unknown>;
+    return (
+        typeof id === "number" &&
+        Number.isFinite(id) &&
+        typeof email === "string" &&
+        email.length > 0 &&
+        (firstname === undefined || firstname === null || typeof firstname === "string") &&
+        (lastname === undefined || lastname === null || typeof lastname === "string")
+    );
+}
+
 // A login with "Angemeldet bleiben" is kept in localStorage, so it is still there after the browser was closed.
 // Any other login is kept in sessionStorage: it survives page reloads, but ends with the tab.
 // Every access is wrapped in try/catch because storage can be unavailable (e.g. private mode).
 function read(storage: () => Storage): Session | null {
     try {
-        const raw = storage().getItem(STORAGE_KEY);
+        const store = storage();
+        const raw = store.getItem(STORAGE_KEY);
         if (!raw) return null;
-        const session = JSON.parse(raw) as Session;
-        return isExpired(session.token) ? null : session;
+        const parsed: unknown = JSON.parse(raw);
+        if (!isSession(parsed) || isExpired(parsed.token)) {
+            store.removeItem(STORAGE_KEY);
+            return null;
+        }
+        return parsed;
     } catch {
+        try {
+            storage().removeItem(STORAGE_KEY);
+        } catch {
+            // Storage unavailable
+        }
         return null;
     }
 }

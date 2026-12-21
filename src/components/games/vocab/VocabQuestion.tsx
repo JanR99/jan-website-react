@@ -48,7 +48,7 @@ export default function VocabQuestion({ word, answer, last, onAnswer, onNext }: 
                 {word.reading && (showReading || answer) ? (
                     <span lang="ja">{word.reading}</span>
                 ) : word.reading ? (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowReading(true)}>
+                    <button type="button" className="btn btn-secondary btn-sm" onMouseDown={keepFocus} onClick={() => setShowReading(true)}>
                         <Eye size={16} /> Lesung zeigen
                     </button>
                 ) : null}

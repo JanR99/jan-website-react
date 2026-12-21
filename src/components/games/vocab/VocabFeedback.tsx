@@ -18,7 +18,12 @@ export default function VocabFeedback({ word, answer, onCountAsRight }: {
             </p>
             {!answer.right && answer.typed && (
                 <p>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={onCountAsRight}>
+                    <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={onCountAsRight}
+                    >
                         <Check size={16} /> War doch richtig
                     </button>
                 </p>

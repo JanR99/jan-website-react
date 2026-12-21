@@ -1,5 +1,6 @@
+import { isValidElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { adjustIngredient, isSectionHeader } from './RecipeHelper';
+import { adjustIngredient, isSectionHeader, renderStepText } from './RecipeHelper';
 
 describe('adjustIngredient', () => {
     it('leaves the ingredient unchanged at the default portions', () => {
@@ -42,6 +43,7 @@ describe('adjustIngredient', () => {
     it('scales both ends of a range and joins them with an en dash', () => {
         expect(adjustIngredient('2-3 Zehen Knoblauch', 4, 2)).toBe('4–6 Zehen Knoblauch');
         expect(adjustIngredient('2 - 3 Zehen Knoblauch', 4, 2)).toBe('4–6 Zehen Knoblauch');
+        expect(adjustIngredient('2–3 Zehen Knoblauch', 4, 2)).toBe('4–6 Zehen Knoblauch');
     });
 
     it('leaves ingredients without a leading quantity unchanged', () => {
@@ -71,5 +73,33 @@ describe('isSectionHeader', () => {
     it('does not treat normal ingredients as section headers', () => {
         expect(isSectionHeader('200 g Mehl')).toBe(false);
         expect(isSectionHeader('Verhältnis 1:2 Wasser')).toBe(false);
+    });
+});
+
+describe('renderStepText', () => {
+    function linksIn(step: string) {
+        const nodes = renderStepText(step) as Array<unknown>;
+        return nodes.flatMap((node) => {
+            if (!isValidElement<{ children?: Array<unknown> }>(node)) return [];
+            const children = Array.isArray(node.props.children) ? node.props.children : [node.props.children];
+            const anchor = children.find((child) => isValidElement<{ href: string }>(child) && child.type === 'a');
+            const trailing = children.filter((child) => typeof child === 'string').join('');
+            return isValidElement<{ href: string }>(anchor) ? [{ href: anchor.props.href, trailing }] : [];
+        });
+    }
+
+    it('keeps trailing sentence punctuation and closing parentheses out of URLs', () => {
+        expect(linksIn('Siehe https://example.com/ramen.')).toEqual([
+            { href: 'https://example.com/ramen', trailing: '.' },
+        ]);
+        expect(linksIn('Mehr (https://example.com/ramen).')).toEqual([
+            { href: 'https://example.com/ramen', trailing: ').' },
+        ]);
+    });
+
+    it('keeps balanced parentheses that belong to the URL itself', () => {
+        expect(linksIn('Siehe https://de.wikipedia.org/wiki/Ramen_(Suppe), lecker!')).toEqual([
+            { href: 'https://de.wikipedia.org/wiki/Ramen_(Suppe)', trailing: ',' },
+        ]);
     });
 });

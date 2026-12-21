@@ -10,6 +10,7 @@ import Avatar from "../ui/Avatar";
 import ConfirmDeleteDialog from "../ui/ConfirmDeleteDialog";
 import FormError from "../ui/FormError";
 import Dialog from "../ui/Dialog";
+import LoadError from "../ui/LoadError";
 import { Pencil, Plus, Search, Trash2, UserCog } from "lucide-react";
 import Spinner from "../ui/Spinner";
 
@@ -38,11 +39,10 @@ function UsersRoles() {
             .then(([loadedRoles, loadedUsers]) => {
                 setRoles(loadedRoles);
                 setUsers(loadedUsers);
+                setError(null);
             })
             .catch((err) => {
                 setError(handleApiError(err));
-                setRoles((prev) => prev ?? []);
-                setUsers((prev) => prev ?? []);
             });
     }, []);
 
@@ -60,10 +60,22 @@ function UsersRoles() {
         );
     }, [users, search]);
 
+    function retry() {
+        setError(null);
+        load();
+    }
+
     function done(message: string) {
         setError(null);
         setNotice(message);
         load();
+    }
+
+    if (error && (roles === null || users === null)) {
+        return <LoadError message={`Rollen und Nutzer konnten nicht geladen werden. ${error}`} onRetry={retry} />;
+    }
+    if (roles === null || users === null) {
+        return <Spinner />;
     }
 
     return (
@@ -85,6 +97,7 @@ function UsersRoles() {
 
                 {roleEdit && (
                     <RoleForm
+                        key={roleEdit.role?.id ?? "new"}
                         role={roleEdit.role}
                         onCancel={() => setRoleEdit(null)}
                         onSaved={(saved) => {
@@ -94,49 +107,45 @@ function UsersRoles() {
                     />
                 )}
 
-                {roles === null ? (
-                    <Spinner />
-                ) : (
-                    <ul className="role-list">
-                        {roles.map((role) => (
-                            <li key={role.id} className="recipe-admin-row">
-                                <div className="recipe-admin-row-text">
-                                    <strong>
-                                        {role.name}
-                                        {role.system && <span className="badge admin-self-badge">System</span>}
-                                    </strong>
-                                    <span className="muted">
-                                        {role.permissions.length > 0
-                                            ? role.permissions.map((p) => PERMISSIONS[p]).join(" · ")
-                                            : "Keine Rechte"}
-                                    </span>
-                                </div>
-                                <div className="recipe-admin-row-actions">
-                                    <button
-                                        type="button"
-                                        className="icon-btn"
-                                        onClick={() => setRoleEdit({ role })}
-                                        disabled={role.system}
-                                        aria-label={`Rolle ${role.name} bearbeiten`}
-                                        title={role.system ? "Die Systemrolle kann nicht geändert werden" : "Bearbeiten"}
-                                    >
-                                        <Pencil size={18} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="icon-btn recipe-admin-delete"
-                                        onClick={() => setRoleToDelete(role)}
-                                        disabled={role.system}
-                                        aria-label={`Rolle ${role.name} löschen`}
-                                        title={role.system ? "Die Systemrolle kann nicht gelöscht werden" : "Löschen"}
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <ul className="role-list">
+                    {roles.map((role) => (
+                        <li key={role.id} className="recipe-admin-row">
+                            <div className="recipe-admin-row-text">
+                                <strong>
+                                    {role.name}
+                                    {role.system && <span className="badge admin-self-badge">System</span>}
+                                </strong>
+                                <span className="muted">
+                                    {role.permissions.length > 0
+                                        ? role.permissions.map((p) => PERMISSIONS[p]).join(" · ")
+                                        : "Keine Rechte"}
+                                </span>
+                            </div>
+                            <div className="recipe-admin-row-actions">
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    onClick={() => setRoleEdit({ role })}
+                                    disabled={role.system}
+                                    aria-label={`Rolle ${role.name} bearbeiten`}
+                                    title={role.system ? "Die Systemrolle kann nicht geändert werden" : "Bearbeiten"}
+                                >
+                                    <Pencil size={18} />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="icon-btn recipe-admin-delete"
+                                    onClick={() => setRoleToDelete(role)}
+                                    disabled={role.system}
+                                    aria-label={`Rolle ${role.name} löschen`}
+                                    title={role.system ? "Die Systemrolle kann nicht gelöscht werden" : "Löschen"}
+                                >
+                                    <Trash2 size={18} />
+                                </button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
             </div>
 
             {/* Nutzer */}
@@ -156,9 +165,7 @@ function UsersRoles() {
                     />
                 </label>
 
-                {users === null ? (
-                    <Spinner />
-                ) : filteredUsers.length === 0 ? (
+                {filteredUsers.length === 0 ? (
                     <p className="muted recipe-admin-empty">Keine Nutzer gefunden.</p>
                 ) : (
                     <ul className="role-list">
@@ -217,6 +224,7 @@ function UsersRoles() {
                 onClose={() => setRoleToDelete(null)}
                 onDeleted={(role) => {
                     setRoleToDelete(null);
+                    setRoleEdit((current) => (current?.role?.id === role.id ? null : current));
                     done(`Rolle „${role.name}“ wurde gelöscht.`);
                 }}
             />

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import TravelController from '../controller/TravelController';
-import { useApi } from '../hooks/useApi';
+import { reloadApi, useApi } from '../hooks/useApi';
 import { reloadRecipes, useRecipes } from '../hooks/useRecipes';
 import { reloadTravelFolders, useTravelFolders } from '../hooks/useTravelFolders';
 import { chosenByChance } from '../utils/chance';
@@ -32,6 +32,7 @@ const Home: React.FC = () => {
 
     // recipes and trips are usually both missing when the backend can't be reached, so one try gets whatever failed
     const retry = () => {
+        reloadApi();
         if (recipesError) void reloadRecipes();
         if (foldersError) void reloadTravelFolders();
     };

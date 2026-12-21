@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
 import PlaceSearchController from "../../controller/PlaceSearchController";
@@ -22,21 +22,38 @@ export default function TravelLocationPicker({ position, onChange, suggestion, l
     const [places, setPlaces] = useState<PlaceSearchResult[]>([]);
     const [searching, setSearching] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
+    const abortRef = useRef<AbortController | null>(null);
+    const callbacksRef = useRef({ onChange, onPlaceChosen });
+
+    useEffect(() => {
+        callbacksRef.current = { onChange, onPlaceChosen };
+    }, [onChange, onPlaceChosen]);
+
+    // cancel an open search when switching to another stop or closing the dialog
+    useEffect(() => () => {
+        abortRef.current?.abort();
+        abortRef.current = null;
+    }, []);
 
     function choose(place: PlaceSearchResult) {
-        onChange({ latitude: place.latitude, longitude: place.longitude });
-        onPlaceChosen?.(place);
+        callbacksRef.current.onChange({ latitude: place.latitude, longitude: place.longitude });
+        callbacksRef.current.onPlaceChosen?.(place);
     }
 
     async function search() {
         const text = query.trim() || suggestion.trim();
         if (!text || searching) return;
 
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+
         setSearching(true);
         setMessage(null);
         setPlaces([]);
         try {
-            const found = await PlaceSearchController.search(text);
+            const found = await PlaceSearchController.search(text, controller.signal);
+            if (controller.signal.aborted) return;
             setPlaces(found);
             if (found.length > 0) {
                 // the best hit right away; the others stay as a choice
@@ -45,10 +62,14 @@ export default function TravelLocationPicker({ position, onChange, suggestion, l
                 setMessage(`Kein Ort für „${text}“ gefunden.`);
             }
         } catch (err) {
+            if (controller.signal.aborted) return;
             console.error("Error searching for a place:", err);
             setMessage("Die Ortssuche ist gerade nicht erreichbar. Du kannst den Pin auch direkt auf der Karte setzen.");
         } finally {
-            setSearching(false);
+            if (abortRef.current === controller) {
+                abortRef.current = null;
+                setSearching(false);
+            }
         }
     }
 

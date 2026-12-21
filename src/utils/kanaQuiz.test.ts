@@ -91,11 +91,16 @@ describe("isRightKana", () => {
         expect(isRightKana("wo", "お")).toBe(false);
     });
 
-    it("takes kana in either script", () => {
+    it("takes kana in either script, including characters that sound the same", () => {
         expect(isRightKana("し", "し")).toBe(true);
         expect(isRightKana("シ", "し")).toBe(true);
         expect(isRightKana("きゃ", "キャ")).toBe(true);
         expect(isRightKana("さ", "し")).toBe(false);
+        expect(isRightKana("じ", "ぢ")).toBe(true);
+        expect(isRightKana("ジ", "ぢ")).toBe(true);
+        expect(isRightKana("ず", "ヅ")).toBe(true);
+        expect(isRightKana("お", "を")).toBe(true);
+        expect(isRightKana("を", "お")).toBe(false);
     });
 });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CircleHelp, RefreshCw, RotateCcw } from "lucide-react";
 import GamesController from "../../../controller/GamesController";
@@ -25,26 +25,57 @@ export default function VocabSetup({ kanji, kana, extra }: { kanji: KanjiWord[];
     // coming with ?fehler (from the account): a round of mistakes, as soon as the list is there
     const [wantsPractice, setWantsPractice] = useState(() => searchParams.has(PRACTICE_PARAM));
     const mistakeCount = mistakes?.length ?? 0;
+    // counts every round request (and unmount), so an older card fetch can't overwrite a newer round
+    const requestIdRef = useRef(0);
+    const userStartedRef = useRef(false);
 
     /** for guests and when the boxes can't be loaded only new words */
     const loadCards = (l: string): Promise<VocabCard[]> =>
         loggedIn ? GamesController.getVocabCards(l).catch(() => []) : Promise.resolve([]);
 
     const start = (l: string) => {
+        userStartedRef.current = true;
+        const requestId = ++requestIdRef.current;
         setLevel(l);
         setRound(null);
-        void loadCards(l).then((cards) => setRound(newRound(vocabWords(kanji, kana, extra, l), cards, l)));
+        void loadCards(l).then((cards) => {
+            if (requestIdRef.current === requestId) {
+                setRound(newRound(vocabWords(kanji, kana, extra, l), cards, l));
+            }
+        });
     };
 
     const practice = () => {
-        if (mistakes && mistakes.length > 0) setRound(practiceRound(mistakes, level));
-        else start(level);
+        if (mistakes && mistakes.length > 0) {
+            userStartedRef.current = true;
+            requestIdRef.current++;
+            setRound(practiceRound(mistakes, level));
+        } else {
+            start(level);
+        }
     };
+
+    useEffect(() => {
+        const counter = requestIdRef;
+        return () => {
+            counter.current++;
+        };
+    }, []);
 
     // the first round; later ones start with a click
     useEffect(() => {
+        if (userStartedRef.current) return;
+        let cancelled = false;
+        const requestId = ++requestIdRef.current;
         const cards = loggedIn ? GamesController.getVocabCards("A1").catch(() => []) : Promise.resolve([]);
-        void cards.then((loaded) => setRound((current) => current ?? newRound(vocabWords(kanji, kana, extra, "A1"), loaded, "A1")));
+        void cards.then((loaded) => {
+            if (!cancelled && requestIdRef.current === requestId) {
+                setRound((current) => current ?? newRound(vocabWords(kanji, kana, extra, "A1"), loaded, "A1"));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
     }, [loggedIn, kanji, kana, extra]);
 
     if (wantsPractice && mistakes !== null) {

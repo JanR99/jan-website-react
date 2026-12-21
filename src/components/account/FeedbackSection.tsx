@@ -8,6 +8,7 @@ import { feedbackDate, githubIssueUrl } from "../../utils/feedback";
 import { setOpenFeedbackCount } from "../../hooks/useOpenFeedbackCount";
 import ConfirmDeleteDialog from "../ui/ConfirmDeleteDialog";
 import FormError from "../ui/FormError";
+import LoadError from "../ui/LoadError";
 import Spinner from "../ui/Spinner";
 
 /** The feedback of the users: read it, turn it into a GitHub issue, mark it as done or delete it. */
@@ -23,15 +24,20 @@ function FeedbackList() {
     // state is only set in the callbacks, once the list has arrived
     const load = useCallback(() => FeedbackController.list().then((list) => {
         setItems(list);
+        setError(null);
         setOpenFeedbackCount(list.filter((feedback) => !feedback.done).length);
     }, (err) => {
         setError(handleApiError(err));
-        setItems((prev) => prev ?? []);
     }), []);
 
     useEffect(() => {
         void load();
     }, [load]);
+
+    function retry() {
+        setError(null);
+        void load();
+    }
 
     async function toggleDone(feedback: FeedbackDTO) {
         setError(null);
@@ -41,6 +47,10 @@ function FeedbackList() {
         } catch (err) {
             setError(handleApiError(err));
         }
+    }
+
+    if (error && items === null) {
+        return <LoadError message={`Das Feedback konnte nicht geladen werden. ${error}`} onRetry={retry} />;
     }
 
     if (items === null) {

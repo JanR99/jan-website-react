@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { MAX_STOPS, placeName } from "../../utils/travel";
 import TravelLocationPicker from "./TravelLocationPicker";
@@ -13,7 +14,7 @@ export interface StopDraft {
 
 interface TravelStopsEditorProps {
     stops: StopDraft[];
-    onChange: (stops: StopDraft[]) => void;
+    onChange: Dispatch<SetStateAction<StopDraft[]>>;
     /** searched for if the search field is empty and the stop has no name yet, e.g. name and country of the folder */
     suggestion: string;
 }
@@ -25,23 +26,28 @@ export default function TravelStopsEditor({ stops, onChange, suggestion }: Trave
     const stop = current >= 0 ? stops[current] : null;
 
     function update(index: number, change: Partial<StopDraft>) {
-        onChange(stops.map((other, i) => (i === index ? { ...other, ...change } : other)));
+        onChange((prev) => prev.map((other, i) => (i === index ? { ...other, ...change } : other)));
     }
 
     function add() {
-        onChange([...stops, { name: "", position: null }]);
+        if (stops.length >= MAX_STOPS) return;
         setSelected(stops.length);
+        onChange((prev) => (prev.length >= MAX_STOPS ? prev : [...prev, { name: "", position: null }]));
     }
 
     function move(index: number, by: -1 | 1) {
-        const next = [...stops];
-        [next[index], next[index + by]] = [next[index + by], next[index]];
-        onChange(next);
+        onChange((prev) => {
+            const target = index + by;
+            if (index < 0 || index >= prev.length || target < 0 || target >= prev.length) return prev;
+            const next = [...prev];
+            [next[index], next[target]] = [next[target], next[index]];
+            return next;
+        });
         setSelected(index + by);
     }
 
     function remove(index: number) {
-        onChange(stops.filter((_, i) => i !== index));
+        onChange((prev) => prev.filter((_, i) => i !== index));
         setSelected(Math.max(0, index <= current ? current - 1 : current));
     }
 
@@ -121,9 +127,11 @@ export default function TravelStopsEditor({ stops, onChange, suggestion }: Trave
                     onChange={(position) => update(current, { position })}
                     onPlaceChosen={(place) => {
                         const name = placeName(place.label);
-                        if (!stop.name.trim() || stop.name === stop.autoName) {
-                            update(current, { position: { latitude: place.latitude, longitude: place.longitude }, name, autoName: name });
-                        }
+                        onChange((prev) => prev.map((other, i) => {
+                            if (i !== current) return other;
+                            if (other.name.trim() && other.name !== other.autoName) return other;
+                            return { ...other, name, autoName: name };
+                        }));
                     }}
                     suggestion={stop.name.trim() || suggestion}
                 />

@@ -88,17 +88,39 @@ describe('loadSession', () => {
         expect(loadSession()).toBeNull();
     });
 
-    it('drops a login whose token has expired', () => {
+    it('drops and removes a login whose token has expired', () => {
         saveSession({ token: token({ remember: true, issuedAgo: 31 * DAY, expiresIn: -DAY }), user });
         expect(loadSession()).toBeNull();
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
 
         saveSession({ token: token({ issuedAgo: 3 * HOUR, expiresIn: -HOUR }), user });
         expect(loadSession()).toBeNull();
+        expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
     });
 
-    it('returns null when the stored value is not readable', () => {
+    it('returns null and clears storage when the stored value is not readable', () => {
         localStorage.setItem(STORAGE_KEY, 'not json');
         expect(loadSession()).toBeNull();
+        expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    it('returns null and clears storage when the stored JSON is not a valid session', () => {
+        const malformed = [
+            '{}',
+            'null',
+            '[]',
+            JSON.stringify({ token: token({ remember: true }) }),
+            JSON.stringify({ token: '', user }),
+            JSON.stringify({ token: token({ remember: true }), user: null }),
+            JSON.stringify({ token: token({ remember: true }), user: { id: '1', email: 'anna@example.com' } }),
+            JSON.stringify({ token: token({ remember: true }), user: { id: 1, email: '' } }),
+        ];
+
+        for (const raw of malformed) {
+            localStorage.setItem(STORAGE_KEY, raw);
+            expect(loadSession()).toBeNull();
+            expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+        }
     });
 });
 

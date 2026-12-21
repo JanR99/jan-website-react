@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleApiError, isForbidden, isUnauthenticated } from './ErrorHandler';
+import { handleApiError, isBadRequest, isForbidden, isUnauthenticated } from './ErrorHandler';
 
 const FALLBACK = 'Gerade nicht verfügbar. Bitte später erneut versuchen.';
 
@@ -70,6 +70,8 @@ describe('handleApiError', () => {
         expect(handleApiError({})).toBe(FALLBACK);
         expect(handleApiError(new Error('Failed to fetch'))).toBe(FALLBACK);
         expect(handleApiError('boom')).toBe(FALLBACK);
+        expect(handleApiError(null)).toBe(FALLBACK);
+        expect(handleApiError(undefined)).toBe(FALLBACK);
     });
 });
 
@@ -103,5 +105,19 @@ describe('isForbidden', () => {
         expect(isForbidden({ response: { status: 400 } })).toBe(false);
         expect(isForbidden({ response: { status: 401 } })).toBe(false);
         expect(isForbidden(null)).toBe(false);
+    });
+});
+
+describe('isBadRequest', () => {
+    it('is true for a 400 answer', () => {
+        expect(isBadRequest({ response: { status: 400 } })).toBe(true);
+        expect(isBadRequest({ status: 400 })).toBe(true);
+    });
+
+    it('is false for other answers and for no answer at all', () => {
+        expect(isBadRequest({ response: { status: 503 } })).toBe(false);
+        expect(isBadRequest({ response: { status: 401 } })).toBe(false);
+        expect(isBadRequest(new Error('Failed to fetch'))).toBe(false);
+        expect(isBadRequest(null)).toBe(false);
     });
 });
