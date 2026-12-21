@@ -10,9 +10,9 @@ const SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 export default class PlaceSearchController {
 
     /** At most five hits, the best one first. */
-    static async search(query: string): Promise<PlaceSearchResult[]> {
+    static async search(query: string, signal?: AbortSignal): Promise<PlaceSearchResult[]> {
         const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "5", "accept-language": "de" });
-        const response = await fetch(`${SEARCH_URL}?${params}`, { headers: { Accept: "application/json" } });
+        const response = await fetch(`${SEARCH_URL}?${params}`, { headers: { Accept: "application/json" }, signal });
         if (!response.ok) {
             throw new Error(`Place search answered ${response.status}`);
         }
