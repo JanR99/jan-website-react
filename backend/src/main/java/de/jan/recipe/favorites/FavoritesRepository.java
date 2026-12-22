@@ -25,20 +25,28 @@ public class FavoritesRepository {
         if (!recipeRepository.exists(recipeId)) {
             throw new EntityNotFoundException("Recipe " + recipeId + " not found");
         }
-        List<Long> favorites = user.getFavoriteRecipeIds();
-        if (!favorites.contains(recipeId)) {
+        User updated = userDAO.updateIfPresent(user.getId(), existing -> {
+            List<Long> favorites = existing.getFavoriteRecipeIds();
+            if (favorites.contains(recipeId)) {
+                return false;
+            }
             favorites.add(recipeId);
-            userDAO.save(user);
+            return true;
+        });
+        if (updated == null) {
+            throw new EntityNotFoundException("User " + user.getId() + " not found");
         }
-        return favorites;
+        return updated.getFavoriteRecipeIds();
     }
 
     public List<Long> removeFavorite(User user, Long recipeId) {
         validateRecipeId(recipeId);
-        if (user.getFavoriteRecipeIds().remove(recipeId)) {
-            userDAO.save(user);
+        User updated = userDAO.updateIfPresent(user.getId(),
+                existing -> existing.getFavoriteRecipeIds().remove(recipeId));
+        if (updated == null) {
+            throw new EntityNotFoundException("User " + user.getId() + " not found");
         }
-        return user.getFavoriteRecipeIds();
+        return updated.getFavoriteRecipeIds();
     }
 
     private static void validateRecipeId(Long recipeId) {
