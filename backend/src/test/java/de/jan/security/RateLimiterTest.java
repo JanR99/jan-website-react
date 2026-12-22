@@ -41,24 +41,4 @@ class RateLimiterTest {
         assertTrue(rateLimiter.tryConsume("login:1.2.3.4", 1, window));
         assertFalse(rateLimiter.tryConsume("login:1.2.3.4", 1, window));
     }
-
-    @Test
-    void refund_givesTheAttemptBack() {
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        rateLimiter.refund("register:1.2.3.4");
-
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        assertFalse(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-    }
-
-    @Test
-    void refundingMoreThanWasCounted_doesNotAddExtraAttempts() {
-        rateLimiter.refund("register:1.2.3.4");
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        rateLimiter.refund("register:1.2.3.4");
-        rateLimiter.refund("register:1.2.3.4");
-
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        assertFalse(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-    }
 }

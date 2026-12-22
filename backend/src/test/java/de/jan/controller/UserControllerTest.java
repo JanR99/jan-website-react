@@ -233,15 +233,16 @@ class UserControllerTest extends ControllerTest {
         }
 
         @Test
-        void rejectedAttempts_doNotCountTowardsTheLimit() throws Exception {
-            for (int attempt = 1; attempt <= 5; attempt++) {
-                register(EMAIL, "short").andExpect(status().isBadRequest());
+        void rejectedAttempts_alsoCountTowardsTheLimit() throws Exception {
+            registered(EMAIL);
+
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                register(EMAIL, PASSWORD).andExpect(status().isBadRequest());
             }
 
-            for (int number = 1; number <= 3; number++) {
-                register("user" + number + "@example.com", PASSWORD).andExpect(status().isOk());
-            }
-            register("user4@example.com", PASSWORD).andExpect(status().isTooManyRequests());
+            register("user4@example.com", PASSWORD)
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.message").value("Too many registrations, please try again later."));
         }
     }
 

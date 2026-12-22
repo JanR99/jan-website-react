@@ -66,11 +66,11 @@ public class UserRepository {
 
         String email = normalizeEmail(req.email());
 
-        String hashedPassword = passwordEncoder.encode(req.password());
         User existing = getByEmail(email);
         if (existing != null && existing.isEmailConfirmed()) {
             throw new EntityStateException("User with this email already exists");
         }
+        String hashedPassword = passwordEncoder.encode(req.password());
         // an account that was never confirmed doesn't keep the address: registering again starts it anew
         User user = existing != null ? existing : new User(email, hashedPassword, firstname, lastname);
         user.setFirstname(firstname);

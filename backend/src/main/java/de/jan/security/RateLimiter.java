@@ -32,18 +32,4 @@ public class RateLimiter {
             return window.count.incrementAndGet() <= maxAttempts;
         }
     }
-
-    /** Takes back an attempt that tryConsume allowed, for limits that only count successful requests. */
-    public void refund(String key) {
-        Window window = windows.get(key);
-        if (window == null) {
-            return;
-        }
-
-        synchronized (window) {
-            if (window.count.get() > 0) {
-                window.count.decrementAndGet();
-            }
-        }
-    }
 }
