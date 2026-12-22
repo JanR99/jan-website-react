@@ -28,6 +28,10 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
     private static final Limit REGISTRATION = new Limit("registration", 3, Duration.ofHours(1),
             "Too many registrations, please try again later.");
 
+    // public visit counter: allows normal browsing while capping single-IP floods
+    private static final Limit VISIT = new Limit("visit", 60, Duration.ofMinutes(1),
+            "Too many requests, please try again in a minute.");
+
     private static final Map<String, Limit> LIMITS = Map.of(
             "/api/users/login", LOGIN,
             "/api/users/requestPasswordReset", LOGIN,
@@ -36,7 +40,8 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             "/api/users/deleteAccount", LOGIN,
             "/api/users/confirmEmail", LOGIN,
             "/api/users/resendConfirmation", LOGIN,
-            "/api/users/register", REGISTRATION
+            "/api/users/register", REGISTRATION,
+            "/api/stats/visit", VISIT
     );
 
     private final RateLimiter rateLimiter;

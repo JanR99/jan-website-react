@@ -2,6 +2,7 @@ package de.jan.controller;
 
 import de.jan.controller.requests.VisitRequest;
 import de.jan.role.Permission;
+import de.jan.stats.VisitDayDAO;
 import de.jan.stats.repository.VisitDayRepository;
 import de.jan.testsupport.ControllerTest;
 import org.junit.jupiter.api.Nested;
@@ -12,6 +13,8 @@ import org.springframework.http.MediaType;
 import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -50,6 +53,36 @@ class StatsControllerTest extends ControllerTest {
                             .content(json(new VisitRequest("https://example.com/", true))))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().string("The page must be a path of the website like /cookbook/12"));
+        }
+
+        @Test
+        void buffersVisitsInMemoryAndWritesThemTogetherOnFlush() throws Exception {
+            visit("/", true);
+            visit("/cookbook/12", false);
+
+            // buffered in memory: no Datastore write on every single visit request
+            assertNull(inDatastore(() -> new VisitDayDAO().get(TODAY)));
+
+            // reading stats flushes the buffer in one transaction
+            mockMvc.perform(get("/api/stats").header(HttpHeaders.AUTHORIZATION, bearerWith(Permission.VIEW_STATS)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath(LAST_DAY + ".visits").value(1))
+                    .andExpect(jsonPath(LAST_DAY + ".pageViews").value(2));
+
+            assertEquals(1, inDatastore(() -> new VisitDayDAO().get(TODAY)).getVisits());
+        }
+
+        @Test
+        void afterSixtyVisitsInAMinute_returns429() throws Exception {
+            for (int i = 0; i < 60; i++) {
+                visit("/", false);
+            }
+
+            mockMvc.perform(post("/api/stats/visit")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json(new VisitRequest("/", false))))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.message").value("Too many requests, please try again in a minute."));
         }
     }
 
