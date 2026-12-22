@@ -19,6 +19,8 @@ public class VocabStatsRepository extends MistakeStatsRepository<VocabStats, Voc
     public static final List<String> LEVELS = CrosswordStatsRepository.LEVELS;
     public static final int MAX_WORDS = 20;
     public static final int MAX_MISTAKES = 500;
+    /** Keeps a single VocabProgress entity well below Datastore's 1 MiB limit even with max-length words. */
+    public static final int MAX_CARDS_PER_LEVEL = 5_000;
     public static final int MAX_WORD_LENGTH = 20;
     public static final int MAX_READING_LENGTH = 60;
     public static final int MAX_MEANING_LENGTH = 200;
@@ -89,7 +91,7 @@ public class VocabStatsRepository extends MistakeStatsRepository<VocabStats, Voc
         });
         if (!practice) {
             progressDAO.update(VocabProgress.idOf(user.getId(), result.level()), () -> new VocabProgress(user.getId(), result.level()),
-                    progress -> moveCards(progress, words, answers, now));
+                    progress -> moveCards(progress, words, answers, now, MAX_CARDS_PER_LEVEL));
         }
         return get(user);
     }
@@ -135,17 +137,22 @@ public class VocabStatsRepository extends MistakeStatsRepository<VocabStats, Voc
         }
     }
 
-    private static void moveCards(VocabProgress progress, List<VocabResultRequest.Word> words, List<Boolean> answers, long now) {
+    static void moveCards(VocabProgress progress, List<VocabResultRequest.Word> words, List<Boolean> answers,
+                          long now, int maxCards) {
+        List<VocabCard> cards = progress.getCards();
         for (int i = 0; i < words.size(); i++) {
             String word = words.get(i).word();
-            VocabCard card = progress.getCards().stream()
+            VocabCard card = cards.stream()
                     .filter(existing -> existing.getWord().equals(word))
                     .findFirst()
-                    .orElseGet(() -> {
-                        VocabCard added = new VocabCard(word);
-                        progress.getCards().add(added);
-                        return added;
-                    });
+                    .orElse(null);
+            if (card == null) {
+                if (cards.size() >= maxCards) {
+                    continue;
+                }
+                card = new VocabCard(word);
+                cards.add(card);
+            }
             int box = answers.get(i) ? Math.min(card.getBox() + 1, MAX_BOX) : 0;
             int days = box == 0 ? 1 : INTERVAL_DAYS.get(box - 1);
             card.setBox(box);
