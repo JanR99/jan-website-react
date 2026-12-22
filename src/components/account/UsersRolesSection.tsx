@@ -78,6 +78,10 @@ function UsersRoles() {
         return <Spinner />;
     }
 
+    const callerIsAdmin = users
+        .find((u) => u.email === user?.email)
+        ?.roleIds.some((id) => roleById.get(id)?.system) ?? false;
+
     return (
         <div className="account-stack">
             {notice && <p className="form-message form-message--success" role="status">{notice}</p>}
@@ -194,8 +198,11 @@ function UsersRoles() {
                                             type="button"
                                             className="icon-btn"
                                             onClick={() => setUserToEdit(u)}
+                                            disabled={isAdmin && !callerIsAdmin}
                                             aria-label={`Rollen von ${u.email} bearbeiten`}
-                                            title="Rollen bearbeiten"
+                                            title={isAdmin && !callerIsAdmin
+                                                ? "Admin-Konten können nur von Admins geändert werden"
+                                                : "Rollen bearbeiten"}
                                         >
                                             <UserCog size={18} />
                                         </button>
@@ -242,7 +249,9 @@ function UsersRoles() {
             <UserRolesDialog
                 key={userToEdit?.id ?? "closed"}
                 user={userToEdit}
-                roles={roles ?? []}
+                roles={roles}
+                isSelf={userToEdit !== null && userToEdit.email === user?.email}
+                callerIsAdmin={callerIsAdmin}
                 onClose={() => setUserToEdit(null)}
                 onSaved={(saved) => {
                     setUserToEdit(null);
@@ -351,15 +360,24 @@ function DeleteUserDialog({ user, onClose, onDeleted }: {
     );
 }
 
-function UserRolesDialog({ user, roles, onClose, onSaved }: {
+function UserRolesDialog({ user, roles, isSelf, callerIsAdmin, onClose, onSaved }: {
     user: UserAdminDTO | null;
     roles: RoleDTO[];
+    isSelf: boolean;
+    callerIsAdmin: boolean;
     onClose: () => void;
     onSaved: (user: UserAdminDTO) => void;
 }) {
     const [selected, setSelected] = useState<number[]>(user?.roleIds ?? []);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    const selectedRoles = roles.filter((role) => selected.includes(role.id));
+    const keepsManageUsers = selectedRoles.some((role) => role.permissions.includes("MANAGE_USERS"));
+    const wasAdmin = user !== null && roles.some((role) => role.system && user.roleIds.includes(role.id));
+    const keepsAdmin = selectedRoles.some((role) => role.system);
+    const selfLockout = isSelf && !keepsManageUsers;
+    const selfDemotion = isSelf && wasAdmin && !keepsAdmin && !selfLockout;
 
     function close() {
         if (!busy) onClose();
@@ -371,7 +389,7 @@ function UserRolesDialog({ user, roles, onClose, onSaved }: {
 
     async function handleSubmit(event: SubmitEvent) {
         event.preventDefault();
-        if (!user) return;
+        if (!user || selfLockout) return;
         setBusy(true);
         setError(null);
         try {
@@ -391,22 +409,40 @@ function UserRolesDialog({ user, roles, onClose, onSaved }: {
                 <fieldset className="field role-permissions">
                     <legend>Rollen</legend>
                     {roles.length === 0 && <span className="muted">Es gibt noch keine Rollen.</span>}
-                    {roles.map((role) => (
-                        <label key={role.id} className="checkbox-row">
-                            <input type="checkbox" checked={selected.includes(role.id)} onChange={() => toggle(role.id)} />
-                            <span>
-                                {role.name}
-                                <span className="muted checkbox-hint">
-                                    {role.permissions.map((p) => PERMISSIONS[p]).join(" · ") || "Keine Rechte"}
+                    {roles.map((role) => {
+                        const locked = role.system && !callerIsAdmin;
+                        return (
+                            <label
+                                key={role.id}
+                                className="checkbox-row"
+                                title={locked ? "Nur Admins können die Systemrolle vergeben" : undefined}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={selected.includes(role.id)}
+                                    disabled={locked}
+                                    onChange={() => toggle(role.id)}
+                                />
+                                <span>
+                                    {role.name}
+                                    <span className="muted checkbox-hint">
+                                        {role.permissions.map((p) => PERMISSIONS[p]).join(" · ") || "Keine Rechte"}
+                                    </span>
                                 </span>
-                            </span>
-                        </label>
-                    ))}
+                            </label>
+                        );
+                    })}
                 </fieldset>
+                {selfLockout && (
+                    <FormError message="Du kannst dir dein eigenes Recht zur Nutzerverwaltung nicht entziehen." />
+                )}
+                {selfDemotion && (
+                    <FormError message="Achtung: Du entfernst deine eigene System-Admin-Rolle." />
+                )}
                 <FormError message={error} />
                 <div className="profile-form-actions">
                     <button type="button" className="btn btn-ghost" onClick={close} disabled={busy}>Abbrechen</button>
-                    <button type="submit" className="btn" disabled={busy}>{busy ? "Speichern …" : "Speichern"}</button>
+                    <button type="submit" className="btn" disabled={busy || selfLockout}>{busy ? "Speichern …" : "Speichern"}</button>
                 </div>
             </form>
         </Dialog>

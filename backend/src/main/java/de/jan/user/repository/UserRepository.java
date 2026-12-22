@@ -205,8 +205,8 @@ public class UserRepository {
     }
 
     /**
-     * Replaces the roles of a user. Nobody can take away their own MANAGE_USERS permission,
-     * so there is always someone left who can manage users.
+     * Replaces the roles of a user. Only admins may change roles of admin accounts or assign the system admin role,
+     * and nobody can take away their own MANAGE_USERS permission, so there is always someone left who can manage users.
      */
     public User setRoles(User caller, String targetEmail, Set<Long> roleIds) {
         if (targetEmail == null || targetEmail.isBlank()) {
@@ -217,6 +217,13 @@ public class UserRepository {
             throw new EntityNotFoundException("User with email " + targetEmail + " not found");
         }
         Set<Long> validated = roleRepository.validateRoleIds(roleIds);
+        boolean callerIsAdmin = roleRepository.hasAdminRole(caller);
+        if (!callerIsAdmin && roleRepository.hasAdminRole(target)) {
+            throw new UnauthorizedException("Only admins can change roles of admin accounts");
+        }
+        if (!callerIsAdmin && roleRepository.containsSystemRole(validated)) {
+            throw new UnauthorizedException("Only admins can assign the system admin role");
+        }
         if (target.getId().equals(caller.getId())
                 && !roleRepository.permissionsOf(validated).contains(Permission.MANAGE_USERS)) {
             throw new EntityStateException("You cannot take away your own permission to manage users");
