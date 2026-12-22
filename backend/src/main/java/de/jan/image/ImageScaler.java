@@ -2,8 +2,10 @@ package de.jan.image;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -11,11 +13,15 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.Iterator;
 
 /** Scales images down on the server, e.g. for the previews of the travel photos. */
 public final class ImageScaler {
 
     private static final float JPEG_QUALITY = 0.8f;
+    /** Guards against decompression bombs (tiny compressed files claiming huge pixel dimensions). */
+    static final int MAX_DIMENSION = 10_000;
+    static final long MAX_PIXELS = 25_000_000L;
 
     private ImageScaler() {
 
@@ -24,16 +30,10 @@ public final class ImageScaler {
     /**
      * The image as a JPEG whose shorter side is {@code shortSide} pixels, so it still fills a square tile of that size.
      *
-     * @return null if the image is not larger than that or can't be read (WebP, which Java can't decode)
+     * @return null if the image is not larger than that, exceeds the dimension/pixel limit, or can't be read (e.g. WebP)
      */
     public static byte[] scaleDown(byte[] data, int shortSide) {
-        BufferedImage image;
-        try {
-            image = ImageIO.read(new ByteArrayInputStream(data));
-        } catch (IOException | RuntimeException e) {
-            // a damaged file: then there is just no smaller version
-            return null;
-        }
+        BufferedImage image = readSafely(data, shortSide);
         if (image == null || Math.min(image.getWidth(), image.getHeight()) <= shortSide) {
             return null;
         }
@@ -47,6 +47,40 @@ public final class ImageScaler {
             current = scaled(current, current.getWidth() / 2, current.getHeight() / 2);
         }
         return jpeg(scaled(current, width, height));
+    }
+
+    /** Checks dimensions from the image header before decoding pixels to prevent pixel-flood OOMs. */
+    private static BufferedImage readSafely(byte[] data, int shortSide) {
+        if (data == null || data.length == 0) {
+            return null;
+        }
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            if (input == null) {
+                return null;
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) {
+                return null;
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0
+                        || width > MAX_DIMENSION || height > MAX_DIMENSION
+                        || (long) width * height > MAX_PIXELS
+                        || Math.min(width, height) <= shortSide) {
+                    return null;
+                }
+                return reader.read(0);
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException e) {
+            // a damaged or unsupported file: then there is just no smaller version
+            return null;
+        }
     }
 
     /** Also turns a transparent PNG into one on white, since JPEG has no transparency. */
