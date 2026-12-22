@@ -74,6 +74,7 @@ public class TravelPhotoRepository {
         TravelPhoto photo = photoDAO.save(new TravelPhoto(folderId, createdAt));
         try {
             fileRepository.save(photo.getId(), data, contentType);
+            previewRepository.create(photo.getId(), data);
         } catch (RuntimeException e) {
             deleteQuietly(photo);
             throw e;
@@ -130,6 +131,7 @@ public class TravelPhotoRepository {
     private void deleteQuietly(TravelPhoto photo) {
         try {
             fileRepository.delete(photo.getId());
+            previewRepository.delete(photo.getId());
             photoDAO.delete(photo);
         } catch (Exception e) {
             log.warn("Could not delete travel photo {}: {}", photo.getId(), e.getMessage());

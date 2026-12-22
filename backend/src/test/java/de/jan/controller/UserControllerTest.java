@@ -233,15 +233,16 @@ class UserControllerTest extends ControllerTest {
         }
 
         @Test
-        void rejectedAttempts_doNotCountTowardsTheLimit() throws Exception {
-            for (int attempt = 1; attempt <= 5; attempt++) {
-                register(EMAIL, "short").andExpect(status().isBadRequest());
+        void rejectedAttempts_alsoCountTowardsTheLimit() throws Exception {
+            registered(EMAIL);
+
+            for (int attempt = 1; attempt <= 3; attempt++) {
+                register(EMAIL, PASSWORD).andExpect(status().isBadRequest());
             }
 
-            for (int number = 1; number <= 3; number++) {
-                register("user" + number + "@example.com", PASSWORD).andExpect(status().isOk());
-            }
-            register("user4@example.com", PASSWORD).andExpect(status().isTooManyRequests());
+            register("user4@example.com", PASSWORD)
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.message").value("Too many registrations, please try again later."));
         }
     }
 
@@ -1226,6 +1227,61 @@ class UserControllerTest extends ControllerTest {
                             .content(json(Map.of("roleIds", List.of()))))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().string("Email must not be empty"));
+        }
+
+        @Test
+        void nonAdminChangingRolesOfAnAdmin_returns403() throws Exception {
+            User admin = adminUser();
+
+            mockMvc.perform(post("/api/users/setRoles")
+                            .header(HttpHeaders.AUTHORIZATION, bearerWith(Permission.MANAGE_USERS))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(rolesBody(admin.getEmail())))
+                    .andExpect(status().isForbidden())
+                    .andExpect(content().string("Only admins can change roles of admin accounts"));
+
+            assertTrue(inDatastore(() -> roleRepository.hasAdminRole(userRepository.getByEmail(admin.getEmail()))));
+        }
+
+        @Test
+        void nonAdminAssigningSystemAdminRole_returns403() throws Exception {
+            Role adminRole = inDatastore(() -> roleRepository.ensureAdminRole());
+            User manager = userWith(Permission.MANAGE_USERS);
+            User other = registered(EMAIL);
+
+            // neither to themselves nor to another user
+            for (String targetEmail : List.of(manager.getEmail(), other.getEmail())) {
+                mockMvc.perform(post("/api/users/setRoles")
+                                .header(HttpHeaders.AUTHORIZATION, bearer(manager))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(rolesBody(targetEmail, adminRole.getId())))
+                        .andExpect(status().isForbidden())
+                        .andExpect(content().string("Only admins can assign the system admin role"));
+            }
+
+            assertFalse(inDatastore(() -> roleRepository.hasAdminRole(userRepository.getByEmail(manager.getEmail()))));
+            assertFalse(inDatastore(() -> roleRepository.hasAdminRole(userRepository.getByEmail(other.getEmail()))));
+        }
+
+        @Test
+        void adminCanAssignAndRemoveSystemAdminRoleOnOtherUsers() throws Exception {
+            User admin = adminUser();
+            Role adminRole = inDatastore(() -> roleRepository.ensureAdminRole());
+            User other = registered(EMAIL);
+
+            mockMvc.perform(post("/api/users/setRoles")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(rolesBody(other.getEmail(), adminRole.getId())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.roleIds[0]").value(adminRole.getId()));
+
+            mockMvc.perform(post("/api/users/setRoles")
+                            .header(HttpHeaders.AUTHORIZATION, bearer(admin))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(rolesBody(other.getEmail())))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.roleIds", hasSize(0)));
         }
     }
 

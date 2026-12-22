@@ -66,8 +66,12 @@ public class RoleRepository {
         return admin;
     }
 
+    public boolean containsSystemRole(Collection<Long> roleIds) {
+        return roleDAO.getByIds(roleIds).stream().anyMatch(Role::isSystem);
+    }
+
     public boolean hasAdminRole(User user) {
-        return roleDAO.getByIds(user.getRoleIds()).stream().anyMatch(Role::isSystem);
+        return containsSystemRole(user.getRoleIds());
     }
 
     public Role create(RoleRequest request) {

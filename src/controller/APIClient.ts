@@ -1,3 +1,5 @@
+import { isUnauthenticated } from "./util/ErrorHandler.ts";
+
 function resolveApiBase(): string {
     if (import.meta.env.DEV) {
         return `${window.location.protocol}//${window.location.hostname}:8080`;
@@ -16,10 +18,23 @@ class APIClient {
     private token: string | null = null;
     private apisPromise: Promise<any> | null = null;
     private loadedListeners = new Set<(apis: any) => void>();
+    private unauthorizedListeners = new Set<() => void>();
 
     onLoaded(listener: (apis: any) => void): () => void {
         this.loadedListeners.add(listener);
         return () => this.loadedListeners.delete(listener);
+    }
+
+    onUnauthorized(listener: () => void): () => void {
+        this.unauthorizedListeners.add(listener);
+        return () => this.unauthorizedListeners.delete(listener);
+    }
+
+    /** Informs listeners that the backend rejected the given token, ignoring stale tokens from older requests. */
+    notifyUnauthorized(forToken: string | null) {
+        if (forToken && this.token === forToken) {
+            this.unauthorizedListeners.forEach((listener) => listener());
+        }
     }
 
     private get apis(): Promise<any> {
@@ -92,7 +107,17 @@ class APIClient {
                                     operationId,
                                     {
                                         ...operation,
-                                        execute: apiMethod,
+                                        execute: async (...args: any[]) => {
+                                            const sentToken = this.token;
+                                            try {
+                                                return await apiMethod(...args);
+                                            } catch (error) {
+                                                if (sentToken && isUnauthenticated(error)) {
+                                                    this.notifyUnauthorized(sentToken);
+                                                }
+                                                throw error;
+                                            }
+                                        },
                                     },
                                 ];
                             }

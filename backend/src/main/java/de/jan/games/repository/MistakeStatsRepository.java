@@ -29,14 +29,8 @@ public abstract class MistakeStatsRepository<S extends DatastoreEntity & Mistake
     }
 
     public List<D> deleteMistake(User user, String key) {
-        S stats = statsDAO.get(user.getId());
-        if (stats == null) {
-            return List.of();
-        }
-        if (MistakeList.remove(stats.getMistakes(), key)) {
-            stats = statsDAO.save(stats);
-        }
-        return toDTOs(stats.getMistakes());
+        S stats = statsDAO.updateIfPresent(user.getId(), existing -> MistakeList.remove(existing.getMistakes(), key));
+        return stats == null ? List.of() : toDTOs(stats.getMistakes());
     }
 
     @Override

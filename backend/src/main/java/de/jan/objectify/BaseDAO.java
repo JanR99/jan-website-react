@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import static com.googlecode.objectify.ObjectifyService.ofy;
@@ -109,7 +110,7 @@ public class BaseDAO<T extends DatastoreEntity, ID> {
      * the same entity at the same moment, it is tried again after a short pause.
      */
     public T update(ID id, Supplier<T> create, Consumer<T> change) {
-        return retryWhenAborted(() -> ofy().transact(() -> {
+        return transact(() -> {
             T entity = get(id);
             if (entity == null) {
                 entity = create.get();
@@ -117,7 +118,35 @@ public class BaseDAO<T extends DatastoreEntity, ID> {
             change.accept(entity);
             ofy().save().entity(entity).now();
             return entity;
-        }), BaseDAO::pause);
+        });
+    }
+
+    /**
+     * Changes an existing entity in a transaction, so concurrent updates aren't lost; does nothing and returns null
+     * if there is none. The change returns whether it modified the entity, skipping the write when nothing changed.
+     */
+    public T updateIfPresent(ID id, Predicate<T> change) {
+        if (id == null) {
+            return null;
+        }
+        return transact(() -> {
+            T entity = get(id);
+            if (entity == null) {
+                return null;
+            }
+            if (change.test(entity)) {
+                ofy().save().entity(entity).now();
+            }
+            return entity;
+        });
+    }
+
+    /**
+     * Runs work in a Datastore transaction, trying again when Firestore aborts it because another
+     * transaction changed one of the same entities at the same time.
+     */
+    public static <R> R transact(Supplier<R> work) {
+        return retryWhenAborted(() -> ofy().transact(work::get), BaseDAO::pause);
     }
 
     /** Objectify doesn't try a transaction again that Firestore aborted, so this does, up to MAX_TRIES times. */

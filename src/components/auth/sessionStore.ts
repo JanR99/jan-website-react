@@ -36,7 +36,7 @@ export function getExpiryWarningTime(token: string): number | null {
     return expiry === null ? null : expiry - EXPIRY_WARNING;
 }
 
-function isExpired(token: string): boolean {
+export function isExpired(token: string): boolean {
     const expiry = getTokenExpiry(token);
     return expiry !== null && expiry <= Date.now();
 }
@@ -105,6 +105,24 @@ function write(storage: () => Storage, session: Session | null) {
     } catch {
         // Storage unavailable: the session then only lives in memory
     }
+}
+
+/** true when another tab changed or cleared the remembered login in localStorage */
+export function isSessionStorageEvent(event: StorageEvent): boolean {
+    return (!event.storageArea || event.storageArea === localStorage)
+        && (event.key === STORAGE_KEY || event.key === null);
+}
+
+export function sameSession(a: Session | null, b: Session | null): boolean {
+    if (a === b) return true;
+    if (!a || !b) return false;
+    return (
+        a.token === b.token &&
+        a.user.id === b.user.id &&
+        a.user.email === b.user.email &&
+        a.user.firstname === b.user.firstname &&
+        a.user.lastname === b.user.lastname
+    );
 }
 
 export function loadSession(): Session | null {

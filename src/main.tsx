@@ -5,6 +5,7 @@ import '@fontsource-variable/fraunces';
 import './index.css';
 import App from './App';
 import { AuthProvider } from "./components/auth/AuthContext.tsx";
+import ErrorBoundary from "./components/layout/ErrorBoundary.tsx";
 import { storeRecipesForOffline } from "./utils/offlineCache.ts";
 
 const root = ReactDOM.createRoot(
@@ -17,8 +18,10 @@ storeRecipesForOffline().catch(() => {
 
 root.render(
     <React.StrictMode>
-        <AuthProvider>
-            <App />
-        </AuthProvider>
+        <ErrorBoundary>
+            <AuthProvider>
+                <App />
+            </AuthProvider>
+        </ErrorBoundary>
     </React.StrictMode>
 );

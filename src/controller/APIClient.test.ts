@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiUrl, operationPath, operationUrl, storedApi } from "./APIClient";
+import { apiClient, apiUrl, operationPath, operationUrl, storedApi } from "./APIClient";
 import RecipeController from "./RecipeController";
 
 const description = {
@@ -83,5 +83,28 @@ describe("operationPath", () => {
 describe("operationUrl", () => {
     it("is the absolute URL of the path", () => {
         expect(operationUrl({ path: "/api/travel/photos/{id}" }, { id: 12 })).toBe(apiUrl("/api/travel/photos/12"));
+    });
+});
+
+describe("apiClient unauthorized notifications", () => {
+    afterEach(() => apiClient.setToken(null));
+
+    it("notifies listeners only for the currently active token", () => {
+        const listener = vi.fn();
+        const unsubscribe = apiClient.onUnauthorized(listener);
+
+        apiClient.setToken("token-1");
+        apiClient.notifyUnauthorized("token-1");
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        // Stale 401 from an older token must not log out the newer session
+        apiClient.setToken("token-2");
+        apiClient.notifyUnauthorized("token-1");
+        apiClient.notifyUnauthorized(null);
+        expect(listener).toHaveBeenCalledTimes(1);
+
+        unsubscribe();
+        apiClient.notifyUnauthorized("token-2");
+        expect(listener).toHaveBeenCalledTimes(1);
     });
 });

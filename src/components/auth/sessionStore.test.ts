@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    getExpiryWarningTime, getTokenExpiry, loadSession, needsRenewal, saveSession, staysLoggedIn,
+    getExpiryWarningTime, getTokenExpiry, isSessionStorageEvent, loadSession, needsRenewal,
+    sameSession, saveSession, staysLoggedIn,
 } from './sessionStore';
 
 const STORAGE_KEY = 'jan-website-session';
@@ -179,5 +180,25 @@ describe('getExpiryWarningTime', () => {
 
     it('is null for a token that names no end', () => {
         expect(getExpiryWarningTime('not-a-token')).toBeNull();
+    });
+});
+
+describe('isSessionStorageEvent', () => {
+    it('matches localStorage changes to the session key and full clears', () => {
+        expect(isSessionStorageEvent(new StorageEvent('storage', { key: STORAGE_KEY, storageArea: localStorage }))).toBe(true);
+        expect(isSessionStorageEvent(new StorageEvent('storage', { key: null, storageArea: localStorage }))).toBe(true);
+        expect(isSessionStorageEvent(new StorageEvent('storage', { key: 'other-key', storageArea: localStorage }))).toBe(false);
+        expect(isSessionStorageEvent(new StorageEvent('storage', { key: STORAGE_KEY, storageArea: sessionStorage }))).toBe(false);
+    });
+});
+
+describe('sameSession', () => {
+    it('detects identical and changed sessions', () => {
+        const a = longLogin();
+        const b = { token: a.token, user: { ...user } };
+        expect(sameSession(null, null)).toBe(true);
+        expect(sameSession(a, null)).toBe(false);
+        expect(sameSession(a, b)).toBe(true);
+        expect(sameSession(a, { ...b, user: { ...user, firstname: 'Neu' } })).toBe(false);
     });
 });

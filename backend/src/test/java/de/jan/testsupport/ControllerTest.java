@@ -14,6 +14,7 @@ import de.jan.role.Role;
 import de.jan.role.repository.RoleRepository;
 import de.jan.security.JwtService;
 import de.jan.security.RateLimiter;
+import de.jan.stats.repository.VisitDayRepository;
 import de.jan.travel.repository.TravelFolderRepository;
 import de.jan.user.User;
 import de.jan.user.repository.UserRepository;
@@ -73,6 +74,9 @@ public abstract class ControllerTest {
     @Autowired
     private RateLimiter rateLimiter;
 
+    @Autowired
+    private VisitDayRepository visitDayRepositoryForBufferReset;
+
     // the real check (not on Cloud Run in tests); a test can switch it with doReturn(true).when(cloudRun).isActive(),
     // it is reset after every test. Here in the base class, so all controller tests keep sharing one Spring context.
     @MockitoSpyBean
@@ -97,8 +101,10 @@ public abstract class ControllerTest {
         ((ListCache<?>) Objects.requireNonNull(ReflectionTestUtils.getField(recipeRepositoryForCacheReset, "cache"))).invalidate();
         // same for the travel folders
         ((ListCache<?>) Objects.requireNonNull(ReflectionTestUtils.getField(travelRepositoryForCacheReset, "cache"))).invalidate();
-        // login, password reset, password change, account deletion and registration are rate limited, counted across all tests otherwise
-        ((Map<?, ?>) Objects.requireNonNull(ReflectionTestUtils.getField(rateLimiter, "windows"))).clear();
+        // login, password reset, password change, account deletion, registration and visits are rate limited, counted across all tests otherwise
+        rateLimiter.clear();
+        // buffered visits are flushed periodically, so clear them between tests
+        visitDayRepositoryForBufferReset.clearBuffer();
     }
 
     /** Runs code that uses the database directly, like the ObjectifyFilter does for a request. */

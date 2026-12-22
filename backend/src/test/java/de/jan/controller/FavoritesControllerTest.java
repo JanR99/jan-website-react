@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -138,6 +139,28 @@ class FavoritesControllerTest extends ControllerTest {
                             .content("{}"))
                     .andExpect(status().isBadRequest())
                     .andExpect(content().string("Recipe id must not be empty"));
+        }
+
+        @Test
+        void withStaleUserSnapshot_preservesConcurrentUserChanges() {
+            Recipe apfelkuchen = storedRecipe("Apfelkuchen");
+            Recipe birnenkuchen = storedRecipe("Birnenkuchen");
+            User user = userWith();
+            User staleSnapshot = inDatastore(() -> userRepository.getById(user.getId()));
+
+            // Simulate concurrent updates that happened after staleSnapshot was loaded
+            inDatastore(() -> {
+                userRepository.updateName(user, "Updated", "Name");
+                return favoritesRepository.addFavorite(user, apfelkuchen.getId());
+            });
+
+            List<Long> favorites = inDatastore(() -> favoritesRepository.addFavorite(staleSnapshot, birnenkuchen.getId()));
+            User reloaded = inDatastore(() -> userRepository.getById(user.getId()));
+
+            assertEquals(List.of(apfelkuchen.getId(), birnenkuchen.getId()), favorites);
+            assertEquals("Updated", reloaded.getFirstname());
+            assertEquals("Name", reloaded.getLastname());
+            assertEquals(List.of(apfelkuchen.getId(), birnenkuchen.getId()), reloaded.getFavoriteRecipeIds());
         }
     }
 

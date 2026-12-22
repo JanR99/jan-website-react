@@ -6,6 +6,7 @@ import de.jan.testsupport.ControllerTest;
 import de.jan.travel.TravelFolder;
 import de.jan.travel.TravelFolderDAO;
 import de.jan.travel.TravelFolderDTO;
+import de.jan.travel.TravelPhotoPreviewDAO;
 import de.jan.travel.repository.TravelFolderRepository;
 import de.jan.travel.repository.TravelPhotoRepository;
 import org.junit.jupiter.api.Nested;
@@ -28,6 +29,7 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -1587,6 +1589,14 @@ class TravelControllerTest extends ControllerTest {
                     .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("max-age=31536000")))
                     .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("public")))
                     .andExpect(header().string(HttpHeaders.CACHE_CONTROL, containsString("immutable")));
+        }
+
+        @Test
+        void asPreview_isCreatedOnUploadBeforeAnyGetRequest() throws Exception {
+            TravelFolderDTO folder = storedFolder("Porto", "");
+            Long photo = lastPhoto(inDatastore(() -> travelRepository.addPhoto(folder.id(), realJpeg(1600, 1200))));
+
+            assertNotNull(inDatastore(() -> new TravelPhotoPreviewDAO().get(photo)));
         }
 
         @Test

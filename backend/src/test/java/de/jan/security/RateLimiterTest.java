@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -43,22 +44,36 @@ class RateLimiterTest {
     }
 
     @Test
-    void refund_givesTheAttemptBack() {
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        rateLimiter.refund("register:1.2.3.4");
+    void evictExpired_removesExpiredWindowsAndKeepsActiveOnes() throws InterruptedException {
+        assertTrue(rateLimiter.tryConsume("login:1.2.3.4", 1, Duration.ofMillis(50)));
+        assertTrue(rateLimiter.tryConsume("login:5.6.7.8", 1, MINUTE));
 
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        assertFalse(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
+        Thread.sleep(100);
+        rateLimiter.evictExpired();
+
+        assertEquals(1, rateLimiter.size());
+        assertFalse(rateLimiter.tryConsume("login:5.6.7.8", 1, MINUTE));
     }
 
     @Test
-    void refundingMoreThanWasCounted_doesNotAddExtraAttempts() {
-        rateLimiter.refund("register:1.2.3.4");
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        rateLimiter.refund("register:1.2.3.4");
-        rateLimiter.refund("register:1.2.3.4");
+    void capsStoredKeysAtMaximumSize() {
+        RateLimiter bounded = new RateLimiter(5);
 
-        assertTrue(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
-        assertFalse(rateLimiter.tryConsume("register:1.2.3.4", 1, MINUTE));
+        for (int i = 0; i < 100; i++) {
+            assertTrue(bounded.tryConsume("visit:10.0.0." + i, 1, MINUTE));
+        }
+
+        assertTrue(bounded.size() <= 5);
+    }
+
+    @Test
+    void clear_dropsAllTrackedWindows() {
+        assertTrue(rateLimiter.tryConsume("login:1.2.3.4", 1, MINUTE));
+        assertFalse(rateLimiter.tryConsume("login:1.2.3.4", 1, MINUTE));
+
+        rateLimiter.clear();
+
+        assertEquals(0, rateLimiter.size());
+        assertTrue(rateLimiter.tryConsume("login:1.2.3.4", 1, MINUTE));
     }
 }

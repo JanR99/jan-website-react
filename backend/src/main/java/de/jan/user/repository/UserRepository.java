@@ -5,6 +5,7 @@ import de.jan.controller.requests.RegisterRequest;
 import de.jan.exceptions.EntityNotFoundException;
 import de.jan.exceptions.EntityStateException;
 import de.jan.exceptions.UnauthorizedException;
+import de.jan.objectify.BaseDAO;
 import de.jan.role.Permission;
 import de.jan.role.Role;
 import de.jan.role.repository.RoleRepository;
@@ -19,6 +20,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 @Component
@@ -32,6 +34,7 @@ public class UserRepository {
     public static final String NOT_CONFIRMED = "Email address not confirmed";
 
     private final UserDAO userDAO;
+    private final UserEmailDAO userEmailDAO;
     private final PasswordResetTokenDAO passwordResetTokenDAO;
     private final EmailConfirmationTokenDAO confirmationTokenDAO;
     private final PasswordEncoder passwordEncoder;
@@ -42,6 +45,7 @@ public class UserRepository {
     public UserRepository(PasswordEncoder passwordEncoder, RoleRepository roleRepository,
                           List<UserDataOwner> userDataOwners) {
         this.userDAO = new UserDAO();
+        this.userEmailDAO = new UserEmailDAO();
         this.passwordResetTokenDAO = new PasswordResetTokenDAO();
         this.confirmationTokenDAO = new EmailConfirmationTokenDAO();
         this.passwordEncoder = passwordEncoder;
@@ -66,18 +70,35 @@ public class UserRepository {
 
         String email = normalizeEmail(req.email());
 
-        String hashedPassword = passwordEncoder.encode(req.password());
         User existing = getByEmail(email);
         if (existing != null && existing.isEmailConfirmed()) {
             throw new EntityStateException("User with this email already exists");
         }
-        // an account that was never confirmed doesn't keep the address: registering again starts it anew
-        User user = existing != null ? existing : new User(email, hashedPassword, firstname, lastname);
-        user.setFirstname(firstname);
-        user.setLastname(lastname);
-        user.setHashedPassword(hashedPassword);
-        user.setUnconfirmedSince(new Date());
-        return save(user);
+        String hashedPassword = passwordEncoder.encode(req.password());
+        Long existingId = existing != null ? existing.getId() : null;
+        return BaseDAO.transact(() -> {
+            UserEmail reservation = userEmailDAO.get(email);
+            User target = null;
+            if (reservation != null) {
+                target = userDAO.get(reservation.getUserId());
+            } else if (existingId != null) {
+                target = userDAO.get(existingId);
+            }
+            if (target != null && target.isEmailConfirmed()) {
+                throw new EntityStateException("User with this email already exists");
+            }
+            // an account that was never confirmed doesn't keep the address: registering again starts it anew
+            User user = target != null ? target : new User(email, hashedPassword, firstname, lastname);
+            user.setFirstname(firstname);
+            user.setLastname(lastname);
+            user.setHashedPassword(hashedPassword);
+            user.setUnconfirmedSince(new Date());
+            User saved = userDAO.save(user);
+            if (reservation == null || !saved.getId().equals(reservation.getUserId())) {
+                userEmailDAO.save(new UserEmail(email, saved.getId()));
+            }
+            return saved;
+        });
     }
 
     public User checkCredentials(LoginRequest request) {
@@ -100,8 +121,13 @@ public class UserRepository {
     }
 
     public User confirmEmail(User user) {
-        user.setUnconfirmedSince(null);
-        return save(user);
+        return updateExistingUser(user.getId(), existing -> {
+            if (existing.isEmailConfirmed()) {
+                return false;
+            }
+            existing.setUnconfirmedSince(null);
+            return true;
+        });
     }
 
     public List<User> getUnconfirmedSince(Date before) {
@@ -109,17 +135,21 @@ public class UserRepository {
     }
 
     public void deleteUnconfirmed(User user) {
-        if (!user.isEmailConfirmed()) {
-            delete(user);
+        User current = getById(user.getId());
+        if (current != null && !current.isEmailConfirmed()) {
+            delete(current);
         }
     }
 
     public User changePassword(User user, String newPassword) {
         validatePassword(newPassword);
-        user.setHashedPassword(passwordEncoder.encode(newPassword));
-        // logs the account out everywhere, see User.tokenVersion
-        user.setTokenVersion(user.getTokenVersion() + 1);
-        return save(user);
+        String hashedPassword = passwordEncoder.encode(newPassword);
+        return updateExistingUser(user.getId(), existing -> {
+            existing.setHashedPassword(hashedPassword);
+            // logs the account out everywhere, see User.tokenVersion
+            existing.setTokenVersion(existing.getTokenVersion() + 1);
+            return true;
+        });
     }
 
     /**
@@ -136,9 +166,13 @@ public class UserRepository {
     }
 
     public User updateName(User user, String firstname, String lastname) {
-        user.setFirstname(validateName(firstname));
-        user.setLastname(validateName(lastname));
-        return save(user);
+        String validFirstname = validateName(firstname);
+        String validLastname = validateName(lastname);
+        return updateExistingUser(user.getId(), existing -> {
+            existing.setFirstname(validFirstname);
+            existing.setLastname(validLastname);
+            return true;
+        });
     }
 
     /**
@@ -179,7 +213,25 @@ public class UserRepository {
         passwordResetTokenDAO.deleteByUserId(user.getId());
         confirmationTokenDAO.deleteByUserId(user.getId());
         userDataOwners.forEach(owner -> owner.deleteDataOf(user));
-        userDAO.delete(user);
+        String email = user.getEmail() == null ? null : normalizeEmail(user.getEmail());
+        BaseDAO.transact(() -> {
+            if (email != null) {
+                UserEmail reservation = userEmailDAO.get(email);
+                if (reservation != null && user.getId().equals(reservation.getUserId())) {
+                    userEmailDAO.delete(reservation);
+                }
+            }
+            userDAO.delete(user);
+            return null;
+        });
+    }
+
+    private User updateExistingUser(Long id, Predicate<User> change) {
+        User updated = userDAO.updateIfPresent(id, change);
+        if (updated == null) {
+            throw new EntityNotFoundException("User with id " + id + " not found");
+        }
+        return updated;
     }
 
     private static String validateName(String name) {
@@ -205,8 +257,8 @@ public class UserRepository {
     }
 
     /**
-     * Replaces the roles of a user. Nobody can take away their own MANAGE_USERS permission,
-     * so there is always someone left who can manage users.
+     * Replaces the roles of a user. Only admins may change roles of admin accounts or assign the system admin role,
+     * and nobody can take away their own MANAGE_USERS permission, so there is always someone left who can manage users.
      */
     public User setRoles(User caller, String targetEmail, Set<Long> roleIds) {
         if (targetEmail == null || targetEmail.isBlank()) {
@@ -217,18 +269,26 @@ public class UserRepository {
             throw new EntityNotFoundException("User with email " + targetEmail + " not found");
         }
         Set<Long> validated = roleRepository.validateRoleIds(roleIds);
+        boolean callerIsAdmin = roleRepository.hasAdminRole(caller);
+        if (!callerIsAdmin && roleRepository.hasAdminRole(target)) {
+            throw new UnauthorizedException("Only admins can change roles of admin accounts");
+        }
+        if (!callerIsAdmin && roleRepository.containsSystemRole(validated)) {
+            throw new UnauthorizedException("Only admins can assign the system admin role");
+        }
         if (target.getId().equals(caller.getId())
                 && !roleRepository.permissionsOf(validated).contains(Permission.MANAGE_USERS)) {
             throw new EntityStateException("You cannot take away your own permission to manage users");
         }
-        target.setRoleIds(validated);
-        return userDAO.save(target);
+        return updateExistingUser(target.getId(), existing -> {
+            existing.setRoleIds(validated);
+            return true;
+        });
     }
 
     public void grantAdminRole(User user) {
         Role admin = roleRepository.ensureAdminRole();
-        user.getRoleIds().add(admin.getId());
-        userDAO.save(user);
+        updateExistingUser(user.getId(), existing -> existing.getRoleIds().add(admin.getId()));
     }
 
     public User save(User user) {

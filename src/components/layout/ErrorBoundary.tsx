@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-react";
 
 interface Props {
     /** The error is forgotten when this changes, so another page gets a fresh try. */
-    resetKey: string;
+    resetKey?: string;
     children: ReactNode;
 }
 
@@ -17,14 +17,15 @@ interface State {
  * a way out instead of an empty page. React only offers this for class components.
  */
 export default class ErrorBoundary extends Component<Props, State> {
-    state: State = { failed: false, resetKey: this.props.resetKey };
+    state: State = { failed: false, resetKey: this.props.resetKey ?? "" };
 
     static getDerivedStateFromError(): Partial<State> {
         return { failed: true };
     }
 
     static getDerivedStateFromProps(props: Props, state: State): State | null {
-        return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey };
+        const nextKey = props.resetKey ?? "";
+        return nextKey === state.resetKey ? null : { failed: false, resetKey: nextKey };
     }
 
     render() {

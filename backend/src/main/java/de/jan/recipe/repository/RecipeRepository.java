@@ -127,8 +127,7 @@ public class RecipeRepository implements UserDataOwner {
         }
 
         for (User user : userDAO.getByFavoriteRecipeId(id)) {
-            user.getFavoriteRecipeIds().remove(id);
-            userDAO.save(user);
+            userDAO.updateIfPresent(user.getId(), existing -> existing.getFavoriteRecipeIds().remove(id));
         }
 
         recipeDAO.delete(recipe);
@@ -140,8 +139,13 @@ public class RecipeRepository implements UserDataOwner {
     public void deleteAll() {
         for (User user : userDAO.getAll()) {
             if (!user.getFavoriteRecipeIds().isEmpty()) {
-                user.getFavoriteRecipeIds().clear();
-                userDAO.save(user);
+                userDAO.updateIfPresent(user.getId(), existing -> {
+                    if (existing.getFavoriteRecipeIds().isEmpty()) {
+                        return false;
+                    }
+                    existing.getFavoriteRecipeIds().clear();
+                    return true;
+                });
             }
         }
         for (Recipe recipe : recipeDAO.getAll()) {

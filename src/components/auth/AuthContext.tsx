@@ -4,7 +4,8 @@ import { apiClient } from "../../controller/APIClient.ts";
 import UserController from "../../controller/UserController.ts";
 import { handleApiError, isForbidden, isUnauthenticated } from "../../controller/util/ErrorHandler.ts";
 import {
-    getExpiryWarningTime, getTokenExpiry, loadSession, needsRenewal, saveSession, Session,
+    getExpiryWarningTime, getTokenExpiry, isExpired, isSessionStorageEvent, loadSession, needsRenewal,
+    sameSession, saveSession, Session,
 } from "./sessionStore.ts";
 import { retryPause } from "../../utils/retry.ts";
 
@@ -105,6 +106,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSession(null);
     }, []);
 
+    // Log out globally whenever any authenticated request comes back with 401
+    useEffect(() => apiClient.onUnauthorized(logout), [logout]);
+
+    // Sync remembered login/logout/password changes across open tabs
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (!isSessionStorageEvent(event)) return;
+            const next = loadSession();
+            apiClient.setToken(next?.token ?? null);
+            setSession((current) => (sameSession(current, next) ? current : next));
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, []);
+
     useEffect(() => {
         if (!token || userId === null) return;
         let active = true;
@@ -157,18 +173,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setPermissionsTry((tries) => tries + 1);
     }, []);
 
-    // A login with "Angemeldet bleiben" gets a fresh token on a visit, so its 30 days start again.
+    // A login with "Angemeldet bleiben" gets a fresh token on a visit (and when a long-open tab becomes visible again),
+    // so its 30 days start again.
     useEffect(() => {
-        if (!token || !needsRenewal(token)) return;
+        if (!token) return;
         let active = true;
-        UserController.renewToken()
-            .then((response) => active && startSession(response))
-            .catch((error) => {
-                // anything else (e.g. being offline) can wait: the current token is valid until it expires
-                if (active && isUnauthenticated(error)) logout();
-            });
+        let renewing = false;
+
+        const renewIfNeeded = () => {
+            if (renewing || isExpired(token) || !needsRenewal(token)) return;
+            renewing = true;
+            UserController.renewToken()
+                .then((response) => active && startSession(response))
+                .catch((error) => {
+                    // anything else (e.g. being offline) can wait: the current token is valid until it expires
+                    if (active && isUnauthenticated(error)) logout();
+                })
+                .finally(() => {
+                    renewing = false;
+                });
+        };
+
+        const onVisible = () => {
+            if (document.visibilityState === "visible") renewIfNeeded();
+        };
+
+        renewIfNeeded();
+        document.addEventListener("visibilitychange", onVisible);
         return () => {
             active = false;
+            document.removeEventListener("visibilitychange", onVisible);
         };
     }, [token, startSession, logout]);
 
@@ -229,16 +263,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [logout]);
 
     // The login ends by itself; shortly before, the user is told and can extend it (SessionExpiryNotice).
+    // Also re-checked when returning to a suspended/PWA tab where timers were paused.
     useEffect(() => {
         if (!token) return;
         const expiry = getTokenExpiry(token);
         const warning = getExpiryWarningTime(token);
         if (expiry === null || warning === null) return;
+
+        const onVisible = () => {
+            if (document.visibilityState !== "visible") return;
+            const now = Date.now();
+            if (now >= expiry) {
+                logout();
+            } else if (now >= warning) {
+                setEndingToken(token);
+            }
+        };
+
         const cancelWarning = runAt(warning, () => setEndingToken(token));
         const cancelLogout = runAt(expiry, logout);
+        document.addEventListener("visibilitychange", onVisible);
         return () => {
             cancelWarning();
             cancelLogout();
+            document.removeEventListener("visibilitychange", onVisible);
         };
     }, [token, logout]);
 

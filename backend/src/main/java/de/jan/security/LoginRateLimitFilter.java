@@ -16,20 +16,21 @@ import java.util.Map;
 
 public class LoginRateLimitFilter extends OncePerRequestFilter {
 
-    /**
-     * Every limit is counted on its own, per client IP.
-     * onlySuccessful: a request the backend rejects (e.g. a password that is too short) is not counted.
-     */
-    private record Limit(String name, int maxAttempts, Duration window, boolean onlySuccessful, String message) {
+    /** Every limit is counted on its own, per client IP. */
+    private record Limit(String name, int maxAttempts, Duration window, String message) {
     }
 
     // against guessing passwords and tokens; login, password reset, password change, account deletion and the email confirmation share these attempts
-    private static final Limit LOGIN = new Limit("login", 5, Duration.ofMinutes(1), false,
+    private static final Limit LOGIN = new Limit("login", 5, Duration.ofMinutes(1),
             "Too many attempts, please try again in a minute.");
 
-    // every registration creates an account and sends a mail to the admin
-    private static final Limit REGISTRATION = new Limit("registration", 3, Duration.ofHours(1), true,
+    // every registration creates an account and sends a mail; failed attempts are counted too so existing emails cannot be enumerated
+    private static final Limit REGISTRATION = new Limit("registration", 3, Duration.ofHours(1),
             "Too many registrations, please try again later.");
+
+    // public visit counter: allows normal browsing while capping single-IP floods
+    private static final Limit VISIT = new Limit("visit", 60, Duration.ofMinutes(1),
+            "Too many requests, please try again in a minute.");
 
     private static final Map<String, Limit> LIMITS = Map.of(
             "/api/users/login", LOGIN,
@@ -39,7 +40,8 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             "/api/users/deleteAccount", LOGIN,
             "/api/users/confirmEmail", LOGIN,
             "/api/users/resendConfirmation", LOGIN,
-            "/api/users/register", REGISTRATION
+            "/api/users/register", REGISTRATION,
+            "/api/stats/visit", VISIT
     );
 
     private final RateLimiter rateLimiter;
@@ -75,15 +77,7 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             return;
         }
 
-        boolean successful = false;
-        try {
-            filterChain.doFilter(request, response);
-            successful = response.getStatus() < 400;
-        } finally {
-            if (limit.onlySuccessful() && !successful) {
-                rateLimiter.refund(key);
-            }
-        }
+        filterChain.doFilter(request, response);
     }
 
     /**
