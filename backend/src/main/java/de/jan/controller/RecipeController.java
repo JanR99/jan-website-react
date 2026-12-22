@@ -1,7 +1,7 @@
 package de.jan.controller;
 
+import de.jan.config.BackendUrl;
 import de.jan.controller.requests.RecipeRequest;
-import de.jan.recipe.Recipe;
 import de.jan.recipe.RecipeDTO;
 import de.jan.recipe.repository.RecipeRepository;
 import de.jan.role.Permission;
@@ -13,7 +13,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -27,6 +26,7 @@ import java.util.List;
 public class RecipeController {
 
     private final RecipeRepository recipeRepository;
+    private final BackendUrl backendUrl;
 
     private static final String LIST_RECIPES = "listRecipes";
     private static final String CREATE_RECIPE = "createRecipe";
@@ -36,18 +36,15 @@ public class RecipeController {
     private static final String GET_COOKED_RECIPES = "getCookedRecipes";
     private static final String SET_COOKED = "setCooked";
 
-    public RecipeController(RecipeRepository recipeRepository) {
+    public RecipeController(RecipeRepository recipeRepository, BackendUrl backendUrl) {
         this.recipeRepository = recipeRepository;
-    }
-
-    private RecipeDTO toDTO(Recipe recipe) {
-        return RecipeDTO.from(recipe);
+        this.backendUrl = backendUrl;
     }
 
     @Operation(operationId = LIST_RECIPES)
     @GetMapping("/list")
     public ResponseEntity<List<RecipeDTO>> listRecipes() {
-        return ResponseEntity.ok(recipeRepository.getAll().stream().map(this::toDTO).toList());
+        return ResponseEntity.ok(recipeRepository.getAll().stream().map(RecipeDTO::from).toList());
     }
 
     @Operation(operationId = CREATE_RECIPE)
@@ -57,7 +54,7 @@ public class RecipeController {
             @RequestBody RecipeRequest body
     ) {
         Authorization.with(user).require(Permission.MANAGE_RECIPES);
-        return ResponseEntity.ok(toDTO(recipeRepository.create(body)));
+        return ResponseEntity.ok(RecipeDTO.from(recipeRepository.create(body)));
     }
 
     @Operation(operationId = UPDATE_RECIPE)
@@ -68,7 +65,7 @@ public class RecipeController {
             @RequestBody RecipeRequest body
     ) {
         Authorization.with(user).require(Permission.MANAGE_RECIPES);
-        return ResponseEntity.ok(toDTO(recipeRepository.update(id, body)));
+        return ResponseEntity.ok(RecipeDTO.from(recipeRepository.update(id, body)));
     }
 
     @Operation(operationId = DELETE_RECIPE)
@@ -105,13 +102,7 @@ public class RecipeController {
             @PathVariable("id") Long id,
             @RequestHeader(value = "X-Forwarded-Proto", required = false) String forwardedProto
     ) {
-        // host of the request; Cloud Run takes https and passes it on in X-Forwarded-Proto
-        ServletUriComponentsBuilder backend = ServletUriComponentsBuilder.fromCurrentContextPath();
-        if (forwardedProto != null) {
-            backend.scheme(forwardedProto);
-        }
-        String baseUrl = backend.toUriString();
         return ResponseEntity.ok().contentType(new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8))
-                .body(recipeRepository.bringPage(id, baseUrl));
+                .body(recipeRepository.bringPage(id, backendUrl.resolve(forwardedProto)));
     }
 }

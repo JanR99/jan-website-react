@@ -1,5 +1,6 @@
 package de.jan.controller;
 
+import de.jan.config.BackendUrl;
 import de.jan.controller.requests.RecipeRequest;
 import de.jan.image.RecipeImageRepository;
 import de.jan.recipe.Recipe;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -27,6 +29,9 @@ class RecipeControllerTest extends ControllerTest {
 
     @Autowired
     private RecipeRepository recipeRepository;
+
+    @Autowired
+    private BackendUrl backendUrl;
 
     @Autowired
     private RecipeImageRepository recipeImageRepository;
@@ -340,6 +345,33 @@ class RecipeControllerTest extends ControllerTest {
                             .header("X-Forwarded-Proto", "https"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("src=\"https://backend.example.com/api/images/")));
+        }
+
+        @Test
+        void withInvalidForwardedProto_ignoresTheHeaderInsteadOfFailing() throws Exception {
+            Recipe recipe = storedRecipe("Apfelkuchen");
+
+            for (String header : List.of("javascript", "ftp", "not a scheme!!", "")) {
+                mockMvc.perform(get("/api/recipes/{id}/bring", recipe.getId())
+                                .header("X-Forwarded-Proto", header))
+                        .andExpect(status().isOk())
+                        .andExpect(content().string(containsString("src=\"http://localhost/api/images/")));
+            }
+        }
+
+        @Test
+        void withConfiguredBackendUrl_ignoresRequestHostAndForwardedProto() throws Exception {
+            Recipe recipe = storedRecipe("Apfelkuchen");
+            ReflectionTestUtils.setField(backendUrl, "configured", "https://api.jan-website.de");
+            try {
+                mockMvc.perform(get("/api/recipes/{id}/bring", recipe.getId())
+                                .header("Host", "evil.example.com")
+                                .header("X-Forwarded-Proto", "http"))
+                        .andExpect(status().isOk())
+                        .andExpect(content().string(containsString("src=\"https://api.jan-website.de/api/images/")));
+            } finally {
+                ReflectionTestUtils.setField(backendUrl, "configured", "");
+            }
         }
 
         @Test
