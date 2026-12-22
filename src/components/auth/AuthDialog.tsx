@@ -27,13 +27,19 @@ export default function AuthDialog() {
 
     if (openedAs !== authDialog) {
         setOpenedAs(authDialog);
+        setMessage(null);
+        setResetSent(false);
+        setRegisteredEmail(null);
+        setUnconfirmed(false);
+        setConfirmationResent(false);
+        setPassword("");
         if (authDialog) {
             setMode(authDialog);
-            setMessage(null);
-            setResetSent(false);
-            setRegisteredEmail(null);
-            setUnconfirmed(false);
-            setConfirmationResent(false);
+        } else {
+            setEmail("");
+            setRememberMe(false);
+            setFirstname("");
+            setLastname("");
         }
     }
 

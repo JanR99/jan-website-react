@@ -9,8 +9,7 @@ async function apiError(response: Response, what: string): Promise<Error> {
     });
 }
 
-function authorization(): Record<string, string> {
-    const token = apiClient.getToken();
+function authorization(token: string | null): Record<string, string> {
     return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -22,8 +21,10 @@ export default class BackupController {
      */
     static async exportBackup(): Promise<Blob> {
         const apis = await apiClient;
-        const response = await fetch(operationUrl(apis.backup.exportBackup), { headers: authorization() });
+        const token = apiClient.getToken();
+        const response = await fetch(operationUrl(apis.backup.exportBackup), { headers: authorization(token) });
         if (!response.ok) {
+            if (response.status === 401) apiClient.notifyUnauthorized(token);
             throw await apiError(response, "Backup export");
         }
         return response.blob();
@@ -35,12 +36,14 @@ export default class BackupController {
      */
     static async restoreBackup(file: Blob): Promise<RestoreResult> {
         const apis = await apiClient;
+        const token = apiClient.getToken();
         const response = await fetch(operationUrl(apis.backup.restoreBackup), {
             method: "POST",
-            headers: { ...authorization(), "Content-Type": "application/zip" },
+            headers: { ...authorization(token), "Content-Type": "application/zip" },
             body: file,
         });
         if (!response.ok) {
+            if (response.status === 401) apiClient.notifyUnauthorized(token);
             throw await apiError(response, "Backup restore");
         }
         return response.json();
