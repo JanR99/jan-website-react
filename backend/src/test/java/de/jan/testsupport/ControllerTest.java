@@ -102,7 +102,7 @@ public abstract class ControllerTest {
         // same for the travel folders
         ((ListCache<?>) Objects.requireNonNull(ReflectionTestUtils.getField(travelRepositoryForCacheReset, "cache"))).invalidate();
         // login, password reset, password change, account deletion, registration and visits are rate limited, counted across all tests otherwise
-        ((Map<?, ?>) Objects.requireNonNull(ReflectionTestUtils.getField(rateLimiter, "windows"))).clear();
+        rateLimiter.clear();
         // buffered visits are flushed periodically, so clear them between tests
         visitDayRepositoryForBufferReset.clearBuffer();
     }
