@@ -21,6 +21,7 @@ import de.jan.travel.*;
 import de.jan.user.EmailConfirmationToken;
 import de.jan.user.PasswordResetToken;
 import de.jan.user.User;
+import de.jan.user.UserEmail;
 import jakarta.annotation.PostConstruct;
 import org.springframework.context.annotation.Configuration;
 
@@ -31,6 +32,7 @@ public class ObjectifyConfig {
 
     private final List<Class<? extends DatastoreEntity>> datastoreEntities = List.of(
         User.class,
+        UserEmail.class,
         PasswordResetToken.class,
         EmailConfirmationToken.class,
         Recipe.class,
