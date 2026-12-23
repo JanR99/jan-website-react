@@ -25,10 +25,29 @@ export default defineConfig({
             // public/manifest.json stays as it is
             manifest: false,
             workbox: {
-                // the app itself; recipes, travel folders and images come from the backend, see runtimeCaching.
-                // Fonts: only the latin files (Inter, Fraunces); the other subsets are loaded online when a page needs them
-                globPatterns: ['**/*.{js,css,html,ico,png}', '**/*-latin-wght-normal-*.woff2', 'manifest.json'],
+                // Only precache the app shell so first visits don't download heavy lazy chunks (three, leaflet, charts, swagger).
+                // Lazy chunks and extra font subsets are cached on demand via the CacheFirst rule below.
+                globPatterns: [
+                    'index.html',
+                    'registerSW.js',
+                    'manifest.json',
+                    'favicon.ico',
+                    'logo192.png',
+                    'assets/index-*.{js,css}',
+                    'assets/logo-header-*.png',
+                    'assets/*-latin-wght-normal-*.woff2',
+                ],
                 runtimeCaching: [
+                    {
+                        // hashed lazy chunks and extra font subsets: loaded only when a page needs them, then kept locally
+                        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+                        handler: 'CacheFirst',
+                        options: {
+                            cacheName: 'assets',
+                            cacheableResponse: { statuses: [200] },
+                            expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true },
+                        },
+                    },
                     {
                         // the word lists of the games: loaded only when a game is opened, then kept for offline use
                         urlPattern: ({ url }) => url.pathname.startsWith('/games/') && url.pathname.endsWith('.json'),
@@ -45,17 +64,6 @@ export default defineConfig({
                         options: {
                             cacheName: 'maps',
                             cacheableResponse: { statuses: [200] },
-                        },
-                    },
-                    {
-                        // the API description: network first, the stored copy when the backend doesn't answer within 3 seconds
-                        urlPattern: ({ url }) => url.pathname === '/v3/api-docs',
-                        handler: 'NetworkFirst',
-                        options: {
-                            cacheName: 'api',
-                            networkTimeoutSeconds: 3,
-                            cacheableResponse: { statuses: [200] },
-                            plugins: [serverErrorIsNoAnswer],
                         },
                     },
                     {

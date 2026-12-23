@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { observeThemeChange } from "../../hooks/useTheme";
 import { loadCountries, visitedCountries, type CountryFeature } from "../../utils/countries";
 import { mapLayout, travelFolderPath, type MapPin } from "../../utils/travel";
 import { zoomWithModifierWheel } from "./modifierWheelZoom";
@@ -61,14 +62,37 @@ function drawWorld(countries: CountryFeature[], visited: Set<CountryFeature>, co
     return canvas;
 }
 
-/** An arc between two places, rising higher the further apart they are. */
-function arc(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] {
-    const height = 0.06 + from.angleTo(to) * 0.12;
+/**
+ * Great-circle arc between two unit-sphere points, rising higher the further apart they are.
+ * Uses spherical rotation with a perpendicular fallback axis so nearly antipodal stops never degenerate through the core.
+ */
+export function globeArc(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] {
+    const start = from.clone().normalize();
+    const end = to.clone().normalize();
+    const dot = THREE.MathUtils.clamp(start.dot(end), -1, 1);
+    const angle = Math.acos(dot);
+    const height = 0.06 + angle * 0.12;
+    if (angle < 1e-5) {
+        return [start, end];
+    }
+
+    const axis = new THREE.Vector3().crossVectors(start, end);
+    if (axis.lengthSq() < 1e-8) {
+        const reference = Math.abs(start.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        axis.crossVectors(start, reference);
+    }
+    axis.normalize();
+
     return Array.from({ length: 33 }, (_, i) => {
         const t = i / 32;
-        const point = from.clone().lerp(to, t).normalize();
-        return point.multiplyScalar(1 + Math.sin(Math.PI * t) * height);
+        return start.clone().applyAxisAngle(axis, angle * t).multiplyScalar(1 + Math.sin(Math.PI * t) * height);
     });
+}
+
+function pinLabel(pin: MapPin): string {
+    return pin.stop.name && pin.stop.name !== pin.folder.name
+        ? `${pin.stop.name} · ${pin.folder.name}`
+        : pin.folder.name;
 }
 
 /** Whether the browser can draw 3D (WebGL); not on some old devices or when it is switched off. */
@@ -88,8 +112,8 @@ function canDraw3d(): boolean {
  */
 export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
     const containerRef = useRef<HTMLDivElement>(null);
+    const labelRef = useRef<HTMLSpanElement>(null);
     const navigate = useNavigate();
-    const [hovered, setHovered] = useState<{ pin: MapPin; x: number; y: number } | null>(null);
     const [supported] = useState(canDraw3d);
 
     useEffect(() => {
@@ -102,31 +126,33 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-        const colors = pageColors();
         const { pins, lines } = mapLayout(folders, new Set());
 
         // facing the middle of all stops
         const middle = pins.reduce((sum, { stop }) => sum.add(toVector(stop.latitude, stop.longitude)), new THREE.Vector3());
         camera.position.copy(middle.lengthSq() > 0 ? middle.normalize() : new THREE.Vector3(0, 0, 1)).multiplyScalar(CAMERA_DISTANCE);
 
-        const material = new THREE.MeshBasicMaterial({ color: colors.ocean });
+        const material = new THREE.MeshBasicMaterial({ color: pageColors().ocean });
         const globe = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), material);
         scene.add(globe);
-        let cancelled = false;
-        loadCountries().then(
-            (countries) => {
-                if (cancelled) return;
-                const visited = new Set(visitedCountries(countries, pins.map(({ stop }) => stop)));
-                const texture = new THREE.CanvasTexture(drawWorld(countries, visited, colors));
-                texture.colorSpace = THREE.SRGBColorSpace;
-                texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-                material.color.set(0xffffff);
-                material.map = texture;
-                material.needsUpdate = true;
-            },
-            // without the outlines the globe is just a ball with the pins
-            () => {},
-        );
+
+        let loadedCountries: CountryFeature[] | null = null;
+        let visitedSet = new Set<CountryFeature>();
+
+        const applyWorldTexture = () => {
+            const colors = pageColors();
+            if (!loadedCountries) {
+                material.color.set(colors.ocean);
+                return;
+            }
+            const texture = new THREE.CanvasTexture(drawWorld(loadedCountries, visitedSet, colors));
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            material.map?.dispose();
+            material.color.set(0xffffff);
+            material.map = texture;
+            material.needsUpdate = true;
+        };
 
         const pinMaterial = new THREE.MeshBasicMaterial({ color: PIN_COLOR });
         // a slightly bigger dark ball seen from inside gives the white pin its edge
@@ -147,7 +173,7 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
         const arcMaterial = new THREE.LineBasicMaterial({ color: PIN_COLOR, transparent: true, opacity: 0.8 });
         for (const line of lines) {
             for (let i = 1; i < line.length; i++) {
-                const points = arc(toVector(line[i - 1].latitude, line[i - 1].longitude), toVector(line[i].latitude, line[i].longitude));
+                const points = globeArc(toVector(line[i - 1].latitude, line[i - 1].longitude), toVector(line[i].latitude, line[i].longitude));
                 scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), arcMaterial));
             }
         }
@@ -159,37 +185,142 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
         controls.maxDistance = 5;
         controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         controls.autoRotateSpeed = 0.5;
+
+        let inView = true;
+        let dragging = false;
+        let running = false;
+        const prevPos = new THREE.Vector3();
+        const prevQuat = new THREE.Quaternion();
+
+        const stopLoop = () => {
+            if (!running) return;
+            running = false;
+            renderer.setAnimationLoop(null);
+        };
+
+        const renderOnce = () => {
+            if (!inView || document.hidden) return;
+            controls.rotateSpeed = 0.6 * Math.min(1, (camera.position.length() - 1) / (CAMERA_DISTANCE - 1));
+            controls.update();
+            renderer.render(scene, camera);
+        };
+
+        const tick = () => {
+            if (!inView || document.hidden) {
+                stopLoop();
+                return;
+            }
+            prevPos.copy(camera.position);
+            prevQuat.copy(camera.quaternion);
+            controls.rotateSpeed = 0.6 * Math.min(1, (camera.position.length() - 1) / (CAMERA_DISTANCE - 1));
+            controls.update();
+            renderer.render(scene, camera);
+
+            const moved = camera.position.distanceToSquared(prevPos) > 1e-10
+                || Math.abs(camera.quaternion.dot(prevQuat)) < 1 - 1e-10;
+            if (!controls.autoRotate && !dragging && !moved) {
+                stopLoop();
+            }
+        };
+
+        const startLoop = () => {
+            if (running || !inView || document.hidden) return;
+            running = true;
+            renderer.setAnimationLoop(tick);
+        };
+
         controls.addEventListener("start", () => {
             controls.autoRotate = false;
+            dragging = true;
+            startLoop();
+        });
+        controls.addEventListener("end", () => {
+            dragging = false;
+            startLoop();
+        });
+        controls.addEventListener("change", () => {
+            startLoop();
         });
         // without the key the page keeps scrolling over the globe
         const removeWheelZoom = zoomWithModifierWheel(container);
 
+        let cancelled = false;
+        loadCountries().then(
+            (countries) => {
+                if (cancelled) return;
+                loadedCountries = countries;
+                visitedSet = new Set(visitedCountries(countries, pins.map(({ stop }) => stop)));
+                applyWorldTexture();
+                if (!running) renderOnce();
+            },
+            // without the outlines the globe is just a ball with the pins
+            () => {},
+        );
+
         const resize = () => {
             const { clientWidth, clientHeight } = container;
+            if (clientWidth === 0 || clientHeight === 0) return;
             renderer.setSize(clientWidth, clientHeight);
             camera.aspect = clientWidth / clientHeight;
             camera.updateProjectionMatrix();
+            if (!running) renderOnce();
         };
         resize();
-        const observer = new ResizeObserver(resize);
-        observer.observe(container);
+        const resizeObserver = new ResizeObserver(resize);
+        resizeObserver.observe(container);
+
+        const intersectionObserver = typeof IntersectionObserver !== "undefined"
+            ? new IntersectionObserver(([entry]) => {
+                inView = entry?.isIntersecting ?? true;
+                if (!inView) stopLoop();
+                else if (controls.autoRotate) startLoop();
+                else renderOnce();
+            })
+            : null;
+        intersectionObserver?.observe(container);
+
+        const onVisibilityChange = () => {
+            if (document.hidden) stopLoop();
+            else if (controls.autoRotate) startLoop();
+            else renderOnce();
+        };
+        document.addEventListener("visibilitychange", onVisibilityChange);
+
+        const stopThemeObserver = observeThemeChange(() => {
+            applyWorldTexture();
+            if (!running) renderOnce();
+        });
 
         // the pin under the pointer; pins on the back of the globe are hidden by it
         const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
         const pinAt = (event: PointerEvent): MapPin | null => {
             const box = renderer.domElement.getBoundingClientRect();
-            const pointer = new THREE.Vector2(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
+            pointer.set(((event.clientX - box.left) / box.width) * 2 - 1, -((event.clientY - box.top) / box.height) * 2 + 1);
             raycaster.setFromCamera(pointer, camera);
             const hit = raycaster.intersectObjects([globe, ...pinMeshes], true)[0];
             return (hit?.object.userData.pin as MapPin | undefined) ?? null;
         };
+
+        const hideLabel = () => {
+            if (labelRef.current) labelRef.current.hidden = true;
+        };
+
         let downAt: { x: number; y: number } | null = null;
         const onMove = (event: PointerEvent) => {
             const pin = pinAt(event);
-            const box = container.getBoundingClientRect();
             renderer.domElement.style.cursor = pin ? "pointer" : "grab";
-            setHovered(pin ? { pin, x: event.clientX - box.left, y: event.clientY - box.top } : null);
+            const label = labelRef.current;
+            if (!label) return;
+            if (pin) {
+                const box = container.getBoundingClientRect();
+                label.textContent = pinLabel(pin);
+                label.style.left = `${event.clientX - box.left}px`;
+                label.style.top = `${event.clientY - box.top}px`;
+                label.hidden = false;
+            } else {
+                label.hidden = true;
+            }
         };
         const onDown = (event: PointerEvent) => {
             downAt = { x: event.clientX, y: event.clientY };
@@ -203,24 +334,26 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
         renderer.domElement.addEventListener("pointermove", onMove);
         renderer.domElement.addEventListener("pointerdown", onDown);
         renderer.domElement.addEventListener("pointerup", onUp);
-        renderer.domElement.addEventListener("pointerleave", () => setHovered(null));
+        renderer.domElement.addEventListener("pointerleave", hideLabel);
 
-        renderer.setAnimationLoop(() => {
-            // close to the globe a drag turns it slower, so it doesn't fly past
-            controls.rotateSpeed = 0.6 * Math.min(1, (camera.position.length() - 1) / (CAMERA_DISTANCE - 1));
-            controls.update();
-            renderer.render(scene, camera);
-        });
+        if (controls.autoRotate) startLoop();
+        else renderOnce();
 
         return () => {
             cancelled = true;
-            renderer.setAnimationLoop(null);
-            observer.disconnect();
+            hideLabel();
+            stopLoop();
+            resizeObserver.disconnect();
+            intersectionObserver?.disconnect();
+            stopThemeObserver();
+            document.removeEventListener("visibilitychange", onVisibilityChange);
             removeWheelZoom();
             controls.dispose();
+            const geometries = new Set<THREE.BufferGeometry>();
             scene.traverse((object) => {
-                if (object instanceof THREE.Mesh || object instanceof THREE.Line) object.geometry.dispose();
+                if (object instanceof THREE.Mesh || object instanceof THREE.Line) geometries.add(object.geometry);
             });
+            geometries.forEach((g) => g.dispose());
             material.map?.dispose();
             [material, pinMaterial, edgeMaterial, arcMaterial].forEach((m) => m.dispose());
             renderer.dispose();
@@ -234,13 +367,7 @@ export default function TravelGlobe({ folders }: { folders: TravelFolder[] }) {
 
     return (
         <div ref={containerRef} className="travel-map travel-globe" role="region" aria-label="Globus mit den Reisen">
-            {hovered && (
-                <span className="travel-globe-label" style={{ left: hovered.x, top: hovered.y }}>
-                    {hovered.pin.stop.name && hovered.pin.stop.name !== hovered.pin.folder.name
-                        ? `${hovered.pin.stop.name} · ${hovered.pin.folder.name}`
-                        : hovered.pin.folder.name}
-                </span>
-            )}
+            <span ref={labelRef} className="travel-globe-label" hidden />
         </div>
     );
 }

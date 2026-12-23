@@ -33,6 +33,7 @@ public class Feedback implements DatastoreEntity {
     private Date createdAt;
 
     /** marked as done by an admin */
+    @Index
     private boolean done;
 
     @SuppressWarnings("unused")

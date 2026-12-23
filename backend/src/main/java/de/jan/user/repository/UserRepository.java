@@ -288,6 +288,9 @@ public class UserRepository {
 
     public void grantAdminRole(User user) {
         Role admin = roleRepository.ensureAdminRole();
+        if (user.getRoleIds().contains(admin.getId())) {
+            return;
+        }
         updateExistingUser(user.getId(), existing -> existing.getRoleIds().add(admin.getId()));
     }
 

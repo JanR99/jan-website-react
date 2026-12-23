@@ -1,77 +1,50 @@
-import { Api, apiClient, operationUrl, type Apis } from "./APIClient.ts";
+import { apiClient, buildUrl, type ApiReader } from "./APIClient.ts";
 
 export default class TravelController {
 
     /** @param api storedApi for the list as it was stored on an earlier visit; that fails when there is none */
-    static async listFolders(api: Api = apiClient): Promise<TravelFolder[]> {
-        const apis = await api;
-        const response: { body: TravelFolder[] } = await apis.travel.listTravelFolders.execute({});
-        return response.body ?? [];
+    static async listFolders(api: ApiReader = apiClient): Promise<TravelFolder[]> {
+        return (await api.get<TravelFolder[]>("/api/travel/folders/list")) ?? [];
     }
 
-    static async createFolder(req: TravelFolderRequest): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.createTravelFolder.execute({}, { requestBody: req });
-        return response.body;
+    static createFolder(req: TravelFolderRequest): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/folders/create", { body: req });
     }
 
-    static async updateFolder(id: number, req: TravelFolderRequest): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.updateTravelFolder.execute({ id }, { requestBody: req });
-        return response.body;
+    static updateFolder(id: number, req: TravelFolderRequest): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/folders/update", { params: { id }, body: req });
     }
 
     /** An empty text removes it. */
-    static async setText(id: number, text: string): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.setTravelFolderText.execute({ id }, { requestBody: { text } });
-        return response.body;
+    static setText(id: number, text: string): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/folders/setText", { params: { id }, body: { text } });
     }
 
-    static async setCover(id: number, photoId: number): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.setTravelFolderCover.execute({ id, photoId });
-        return response.body;
+    static setCover(id: number, photoId: number): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/folders/setCover", { params: { id, photoId } });
     }
 
     /** Puts the photos of a folder into a new order; photoIds are all of them, each one once. */
-    static async setPhotoOrder(id: number, photoIds: number[]): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.setTravelPhotoOrder.execute(
-            { id },
-            { requestBody: { photoIds } }
-        );
-        return response.body;
+    static setPhotoOrder(id: number, photoIds: number[]): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/folders/setPhotoOrder", { params: { id }, body: { photoIds } });
     }
 
-    static async deleteFolder(id: number): Promise<void> {
-        const apis = await apiClient;
-        await apis.travel.deleteTravelFolder.execute({ id });
+    static deleteFolder(id: number): Promise<void> {
+        return apiClient.post<void>("/api/travel/folders/delete", { params: { id } });
     }
 
     /** The file comes from resizeTravelPhoto; returns the folder with the new photo. */
-    static async uploadPhoto(folderId: number, file: File): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.uploadTravelPhoto.execute(
-            { folderId },
-            { requestBody: { file } }
-        );
-        return response.body;
+    static uploadPhoto(folderId: number, file: File): Promise<TravelFolder> {
+        return apiClient.postFile<TravelFolder>("/api/travel/photos/upload", file, { folderId });
     }
 
     /** An empty caption removes it; returns the folder with the changed photo. */
-    static async setCaption(photoId: number, caption: string): Promise<TravelFolder> {
-        const apis = await apiClient;
-        const response: { body: TravelFolder } = await apis.travel.setTravelPhotoCaption.execute(
-            { id: photoId },
-            { requestBody: { caption } }
-        );
-        return response.body;
+    static setCaption(photoId: number, caption: string): Promise<TravelFolder> {
+        return apiClient.post<TravelFolder>("/api/travel/photos/setCaption", { params: { id: photoId }, body: { caption } });
     }
 
-    static async deletePhoto(id: number): Promise<void> {
-        const apis = await apiClient;
-        await apis.travel.deleteTravelPhoto.execute({ id });
+    static deletePhoto(id: number): Promise<void> {
+        return apiClient.post<void>("/api/travel/photos/delete", { params: { id } });
     }
 
     /**
@@ -79,7 +52,7 @@ export default class TravelController {
      * the gallery, folder cards and home page (shorter side 512 px). Without preview the query is left out,
      * so the whole photo keeps the URL it is cached under.
      */
-    static photoUrl(apis: Apis, photoId: number, preview = false): string {
-        return operationUrl(apis.travel.getTravelPhoto, { id: photoId, preview: preview || undefined });
+    static photoUrl(photoId: number, preview = false): string {
+        return buildUrl("/api/travel/photos/{id}", { id: photoId, preview: preview || undefined });
     }
 }

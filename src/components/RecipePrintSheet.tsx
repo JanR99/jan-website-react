@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { adjustIngredient, renderIngredients, renderStepText } from "./helper/RecipeHelper";
-import { useApi } from "../hooks/useApi";
 import { recipeImage } from "../utils/recipe";
 import { bringImportUrl, bringPageUrl } from "../utils/bring";
 import DietBadge from "./DietBadge";
@@ -15,17 +14,47 @@ interface RecipePrintSheetProps {
 const MIN_SCALE = 0.35;
 const SCALE_STEP = 0.02;
 
+/** Candidate scales from MIN_SCALE up to 1 in steps of SCALE_STEP. */
+const SCALES: number[] = (() => {
+    const values: number[] = [];
+    for (let s = 1; s > MIN_SCALE; s = Math.round((s - SCALE_STEP) * 100) / 100) {
+        values.push(s);
+    }
+    values.push(MIN_SCALE);
+    return values.reverse();
+})();
+
+/**
+ * Finds the largest scale in SCALES for which the content fits on one A4 page.
+ * Binary search keeps forced layout reads to at most 7 (1 when the recipe already fits at scale 1).
+ */
+export function findPrintScale(fits: (scale: number) => boolean): number {
+    if (fits(1)) return 1;
+    let lo = 0;
+    let hi = SCALES.length - 2;
+    let best = 0;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (fits(SCALES[mid])) {
+            best = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return SCALES[best];
+}
+
 /**
  * Print view of a recipe: exactly one A4 page that is only visible when printing (styles in Recipe.css).
- * It is laid out off-screen all the time, so its height can be measured and the content shrunk until it
- * fits on that one page.
+ * The scale is only computed right before printing (beforeprint / print media query), so opening a recipe
+ * or changing portions does not trigger off-screen layout reflows.
  */
 export default function RecipePrintSheet({ recipe, portions }: RecipePrintSheetProps) {
-    const apis = useApi();
     const sheetRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
 
-    useLayoutEffect(() => {
+    useEffect(() => {
         const fit = () => {
             const sheet = sheetRef.current;
             const content = contentRef.current;
@@ -33,22 +62,28 @@ export default function RecipePrintSheet({ recipe, portions }: RecipePrintSheetP
 
             const style = getComputedStyle(sheet);
             const available = sheet.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+            if (available <= 0) return;
 
-            // a smaller scale also makes the content wider (see .recipe-print-content), so measure again each time
-            let scale = 1;
-            content.style.setProperty("--print-scale", "1");
-            while (content.offsetHeight * scale > available && scale > MIN_SCALE) {
-                scale = Math.round((scale - SCALE_STEP) * 100) / 100;
-                content.style.setProperty("--print-scale", String(scale));
-            }
+            // a smaller scale also makes the content wider (see .recipe-print-content), so measure at each candidate
+            const scale = findPrintScale((candidate) => {
+                content.style.setProperty("--print-scale", String(candidate));
+                return content.offsetHeight * candidate <= available;
+            });
+            content.style.setProperty("--print-scale", String(scale));
         };
 
-        fit();
-        // the web fonts may arrive later and change the height
-        document.fonts.ready.then(fit);
+        const printMedia = typeof window.matchMedia === "function" ? window.matchMedia("print") : null;
+        const onMediaChange = (event: MediaQueryListEvent) => {
+            if (event.matches) fit();
+        };
+
         window.addEventListener("beforeprint", fit);
-        return () => window.removeEventListener("beforeprint", fit);
-    }, [recipe, portions]);
+        printMedia?.addEventListener?.("change", onMediaChange);
+        return () => {
+            window.removeEventListener("beforeprint", fit);
+            printMedia?.removeEventListener?.("change", onMediaChange);
+        };
+    }, []);
 
     const steps = recipe.preparation ?? [];
 
@@ -60,7 +95,7 @@ export default function RecipePrintSheet({ recipe, portions }: RecipePrintSheetP
 
             <div className="recipe-print-content" ref={contentRef}>
                 <header className="recipe-print-head">
-                    {apis && <img className="recipe-print-image" src={recipeImage(apis, recipe)} alt="" />}
+                    <img className="recipe-print-image" src={recipeImage(recipe)} alt="" />
                     <div className="recipe-print-info">
                         {recipe.cuisine && <span className="eyebrow">{recipe.cuisine}e Küche</span>}
                         <h1>{recipe.title}</h1>
@@ -71,16 +106,14 @@ export default function RecipePrintSheet({ recipe, portions }: RecipePrintSheetP
                         </div>
                     </div>
                     {/* the same link as the Bring! button on the recipe page, for scanning the printed recipe */}
-                    {apis && (
-                        <figure className="recipe-print-bring">
-                            <QRCodeSVG
-                                value={bringImportUrl(bringPageUrl(apis, recipe.id), recipe.defaultPortions ?? 2, portions)}
-                                size={104}
-                                marginSize={0}
-                            />
-                            <figcaption>Scannen für die Bring!-Liste</figcaption>
-                        </figure>
-                    )}
+                    <figure className="recipe-print-bring">
+                        <QRCodeSVG
+                            value={bringImportUrl(bringPageUrl(recipe.id), recipe.defaultPortions ?? 2, portions)}
+                            size={104}
+                            marginSize={0}
+                        />
+                        <figcaption>Scannen für die Bring!-Liste</figcaption>
+                    </figure>
                 </header>
 
                 <div className="recipe-print-body">

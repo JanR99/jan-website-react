@@ -1,27 +1,39 @@
-import React from 'react';
+import React, { lazy, type ComponentType } from 'react';
 import { HashRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
 import './App.css';
 import Layout from './components/layout/Layout';
-import Cookbook from './components/Cookbook';
 import Home from './components/Home';
-import TravelDiary from './components/TravelDiary';
-import TravelFolderPage from './components/TravelFolderPage';
-import RecipePage from './components/RecipePage';
-import AccountPage from './components/account/AccountPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
-import PasswordResetPage from './components/auth/PasswordResetPage';
-import EmailConfirmPage from './components/auth/EmailConfirmPage';
-import PrivacyPage from './components/PrivacyPage';
-import LicensesPage from './components/LicensesPage';
-import NotFoundPage from './components/NotFoundPage';
-import GamesPage from './components/games/GamesPage';
-import CrosswordGame from './components/games/CrosswordGame';
-import KanjiGame from './components/games/KanjiGame';
-import KanaGame from './components/games/KanaGame';
-import VocabGame from './components/games/VocabGame';
 import { CROSSWORD_PATH, GAMES_BASE, KANA_PATH, KANJI_PATH, VOCAB_PATH } from './components/games/paths';
-import { ACCOUNT_BASE, ACCOUNT_SECTIONS } from './config/navigation';
+import { ACCOUNT_BASE, ACCOUNT_SECTIONS, type AccountSectionPath } from './config/navigation';
 import { TRAVEL_BASE } from './utils/travel';
+
+const Cookbook = lazy(() => import('./components/Cookbook'));
+const RecipePage = lazy(() => import('./components/RecipePage'));
+const TravelDiary = lazy(() => import('./components/TravelDiary'));
+const TravelFolderPage = lazy(() => import('./components/TravelFolderPage'));
+const AccountPage = lazy(() => import('./components/account/AccountPage'));
+const PasswordResetPage = lazy(() => import('./components/auth/PasswordResetPage'));
+const EmailConfirmPage = lazy(() => import('./components/auth/EmailConfirmPage'));
+const PrivacyPage = lazy(() => import('./components/PrivacyPage'));
+const LicensesPage = lazy(() => import('./components/LicensesPage'));
+const NotFoundPage = lazy(() => import('./components/NotFoundPage'));
+const GamesPage = lazy(() => import('./components/games/GamesPage'));
+const CrosswordGame = lazy(() => import('./components/games/CrosswordGame'));
+const KanjiGame = lazy(() => import('./components/games/KanjiGame'));
+const KanaGame = lazy(() => import('./components/games/KanaGame'));
+const VocabGame = lazy(() => import('./components/games/VocabGame'));
+
+const ACCOUNT_SECTION_COMPONENTS: Record<AccountSectionPath, ComponentType> = {
+    '': lazy(() => import('./components/account/ProfileSection')),
+    favoriten: lazy(() => import('./components/account/FavoritesSection')),
+    spiele: lazy(() => import('./components/account/GamesSection')),
+    rezepte: lazy(() => import('./components/account/RecipeAdminSection')),
+    nutzer: lazy(() => import('./components/account/UsersRolesSection')),
+    backup: lazy(() => import('./components/account/BackupSection')),
+    feedback: lazy(() => import('./components/account/FeedbackSection')),
+    statistik: lazy(() => import('./components/account/StatsSection')),
+};
 
 const App: React.FC = () => {
     return (
@@ -54,17 +66,18 @@ const App: React.FC = () => {
                             </ProtectedRoute>
                         }
                     >
-                        {ACCOUNT_SECTIONS.map(section =>
-                            section.path === '' ? (
-                                <Route key="index" index element={section.element} />
+                        {ACCOUNT_SECTIONS.map(section => {
+                            const Section = ACCOUNT_SECTION_COMPONENTS[section.path];
+                            return section.path === '' ? (
+                                <Route key="index" index element={<Section />} />
                             ) : (
                                 <Route
                                     key={section.path}
                                     path={section.path}
-                                    element={section.element}
+                                    element={<Section />}
                                 />
-                            )
-                        )}
+                            );
+                        })}
                     </Route>
 
                     <Route path="*" element={<NotFoundPage />} />

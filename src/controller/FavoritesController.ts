@@ -1,26 +1,16 @@
 import { apiClient } from "./APIClient.ts";
 
-interface FavoritesResponse {
-    body: number[];
-}
-
 export default class FavoritesController {
 
     static async getFavorites(): Promise<number[]> {
-        const apis = await apiClient;
-        const response: FavoritesResponse = await apis.favorites.getFavorites.execute({});
-        return response.body ?? [];
+        return (await apiClient.get<number[]>("/api/favorites/list")) ?? [];
     }
 
     static async addFavorite(recipeId: number): Promise<number[]> {
-        const apis = await apiClient;
-        const response: FavoritesResponse = await apis.favorites.addFavorite.execute({}, { requestBody: { recipeId } });
-        return response.body ?? [];
+        return (await apiClient.post<number[]>("/api/favorites/add", { body: { recipeId } })) ?? [];
     }
 
     static async removeFavorite(recipeId: number): Promise<number[]> {
-        const apis = await apiClient;
-        const response: FavoritesResponse = await apis.favorites.removeFavorite.execute({}, { requestBody: { recipeId } });
-        return response.body ?? [];
+        return (await apiClient.post<number[]>("/api/favorites/remove", { body: { recipeId } })) ?? [];
     }
 }

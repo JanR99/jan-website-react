@@ -1,40 +1,29 @@
-import { Api, apiClient } from "./APIClient.ts";
+import { apiClient, type ApiReader } from "./APIClient.ts";
 
 export default class RecipeController {
 
     /** @param api storedApi for the list as it was stored on an earlier visit; that fails when there is none */
-    static async listRecipes(api: Api = apiClient): Promise<Recipe[]> {
-        const apis = await api;
-        const response: { body: Recipe[] } = await apis.recipes.listRecipes.execute({});
-        return response.body ?? [];
+    static async listRecipes(api: ApiReader = apiClient): Promise<Recipe[]> {
+        return (await api.get<Recipe[]>("/api/recipes/list")) ?? [];
     }
 
-    static async createRecipe(req: RecipeRequest): Promise<Recipe> {
-        const apis = await apiClient;
-        const response: { body: Recipe } = await apis.recipes.createRecipe.execute({}, { requestBody: req });
-        return response.body;
+    static createRecipe(req: RecipeRequest): Promise<Recipe> {
+        return apiClient.post<Recipe>("/api/recipes/create", { body: req });
     }
 
-    static async updateRecipe(id: number, req: RecipeRequest): Promise<Recipe> {
-        const apis = await apiClient;
-        const response: { body: Recipe } = await apis.recipes.updateRecipe.execute({ id }, { requestBody: req });
-        return response.body;
+    static updateRecipe(id: number, req: RecipeRequest): Promise<Recipe> {
+        return apiClient.post<Recipe>("/api/recipes/update", { params: { id }, body: req });
     }
 
-    static async deleteRecipe(id: number): Promise<void> {
-        const apis = await apiClient;
-        await apis.recipes.deleteRecipe.execute({ id });
+    static deleteRecipe(id: number): Promise<void> {
+        return apiClient.post<void>("/api/recipes/delete", { params: { id } });
     }
 
     static async getCookedRecipes(): Promise<number[]> {
-        const apis = await apiClient;
-        const response: { body: number[] } = await apis.recipes.getCookedRecipes.execute({});
-        return response.body ?? [];
+        return (await apiClient.get<number[]>("/api/recipes/cooked")) ?? [];
     }
 
-    static async setCooked(id: number, cooked: boolean): Promise<number> {
-        const apis = await apiClient;
-        const response: { body: number } = await apis.recipes.setCooked.execute({ id, cooked });
-        return response.body;
+    static setCooked(id: number, cooked: boolean): Promise<number> {
+        return apiClient.post<number>("/api/recipes/setCooked", { params: { id, cooked } });
     }
 }

@@ -2,84 +2,62 @@ import { apiClient } from "./APIClient.ts";
 
 export default class UserController {
 
-    static async register(req: RegisterRequest) : Promise<UserDTO> {
-        const apis = await apiClient;
-        const response: { body: UserDTO } = await apis.user.register.execute({}, { requestBody: req });
-        return response.body;
+    static register(req: RegisterRequest): Promise<UserDTO> {
+        return apiClient.post<UserDTO>("/api/users/register", { body: req });
     }
 
-    static async login(req: LoginRequest) : Promise<LoginResponse> {
-        const apis = await apiClient;
-        const response: { body: LoginResponse } = await apis.user.login.execute({}, { requestBody: req });
-        return response.body;
+    static login(req: LoginRequest): Promise<LoginResponse> {
+        return apiClient.post<LoginResponse>("/api/users/login", { body: req });
     }
 
     /** A new token for the login, so its time starts again: 2 hours, or 30 days with "Angemeldet bleiben". */
-    static async renewToken() : Promise<LoginResponse> {
-        const apis = await apiClient;
-        const response: { body: LoginResponse } = await apis.user.renewToken.execute({});
-        return response.body;
+    static renewToken(): Promise<LoginResponse> {
+        return apiClient.post<LoginResponse>("/api/users/renewToken");
     }
 
-    static async requestPasswordReset(req: PasswordResetRequest): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.requestPasswordReset.execute({}, { requestBody: req });
+    static requestPasswordReset(req: PasswordResetRequest): Promise<void> {
+        return apiClient.post<void>("/api/users/requestPasswordReset", { body: req });
     }
 
-    static async resetPassword(req: ResetPasswordRequest): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.resetPassword.execute({}, { requestBody: req });
+    static resetPassword(req: ResetPasswordRequest): Promise<void> {
+        return apiClient.post<void>("/api/users/resetPassword", { body: req });
     }
 
-    static async confirmEmail(req: ConfirmEmailRequest): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.confirmEmail.execute({}, { requestBody: req });
+    static confirmEmail(req: ConfirmEmailRequest): Promise<void> {
+        return apiClient.post<void>("/api/users/confirmEmail", { body: req });
     }
 
-    static async resendConfirmation(req: LoginRequest): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.resendConfirmation.execute({}, { requestBody: req });
+    static resendConfirmation(req: LoginRequest): Promise<void> {
+        return apiClient.post<void>("/api/users/resendConfirmation", { body: req });
     }
 
-    static async updateProfile(req: UpdateProfileRequest): Promise<UserDTO> {
-        const apis = await apiClient;
-        const response: { body: UserDTO } = await apis.user.updateProfile.execute({}, { requestBody: req });
-        return response.body;
+    static updateProfile(req: UpdateProfileRequest): Promise<UserDTO> {
+        return apiClient.post<UserDTO>("/api/users/updateProfile", { body: req });
     }
 
     /** Logs the account out everywhere; the token in the answer keeps this device logged in. */
-    static async changePassword(req: ChangePasswordRequest): Promise<LoginResponse> {
-        const apis = await apiClient;
-        const response: { body: LoginResponse } = await apis.user.changePassword.execute({}, { requestBody: req });
-        return response.body;
+    static changePassword(req: ChangePasswordRequest): Promise<LoginResponse> {
+        return apiClient.post<LoginResponse>("/api/users/changePassword", { body: req });
     }
 
-    static async deleteAccount(req: DeleteAccountRequest): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.deleteAccount.execute({}, { requestBody: req });
+    static deleteAccount(req: DeleteAccountRequest): Promise<void> {
+        return apiClient.post<void>("/api/users/deleteAccount", { body: req });
     }
 
     static async getPermissions(): Promise<Permission[]> {
-        const apis = await apiClient;
-        const response: { body: Permission[] } = await apis.user.getPermissions.execute({});
-        return response.body ?? [];
+        return (await apiClient.get<Permission[]>("/api/users/permissions")) ?? [];
     }
 
     static async listUsers(): Promise<UserAdminDTO[]> {
-        const apis = await apiClient;
-        const response: { body: UserAdminDTO[] } = await apis.user.listUsers.execute({});
-        return response.body ?? [];
+        return (await apiClient.get<UserAdminDTO[]>("/api/users/list")) ?? [];
     }
 
-    static async setRoles(req: SetRolesRequest): Promise<UserAdminDTO> {
-        const apis = await apiClient;
-        const response: { body: UserAdminDTO } = await apis.user.setRoles.execute({}, { requestBody: req });
-        return response.body;
+    static setRoles(req: SetRolesRequest): Promise<UserAdminDTO> {
+        return apiClient.post<UserAdminDTO>("/api/users/setRoles", { body: req });
     }
 
     /** Deletes another user's account; not for admins and not for the own account. */
-    static async deleteUser(id: number): Promise<void> {
-        const apis = await apiClient;
-        await apis.user.deleteUser.execute({ id });
+    static deleteUser(id: number): Promise<void> {
+        return apiClient.post<void>("/api/users/delete", { params: { id } });
     }
 }

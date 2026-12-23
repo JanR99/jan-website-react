@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { ACCOUNT_BASE, ACCOUNT_SECTIONS, accountSectionPath, visibleAccountSections } from "../../config/navigation";
 import Avatar from "../ui/Avatar";
+import Spinner from "../ui/Spinner";
 import SectionCount from "./SectionCount";
 import { LogOut } from "lucide-react";
 import "../../styles/Account.css";
@@ -55,7 +57,9 @@ export default function AccountPage() {
                         {current.description && <p className="muted">{current.description}</p>}
                     </header>
                 )}
-                <Outlet />
+                <Suspense fallback={<Spinner />}>
+                    <Outlet />
+                </Suspense>
             </section>
         </div>
     );

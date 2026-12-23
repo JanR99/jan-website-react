@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import type { SubmitEvent } from "react";
 import RecipeController from "../../controller/RecipeController";
 import { handleApiError } from "../../controller/util/ErrorHandler";
-import { useApi } from "../../hooks/useApi";
 import { reloadRecipes } from "../../hooks/useRecipes";
 import { useUnsavedChanges } from "../../hooks/useUnsavedChanges";
 import { RECIPE_TAGS } from "../../config/labels";
@@ -22,7 +21,6 @@ const toLines = (text: string) => text.split("\n").map((line) => line.trim()).fi
 const ALL_TAGS = Object.keys(RECIPE_TAGS) as RecipeTag[];
 
 export default function RecipeEditor({ recipe, allRecipes, onCancel, onSaved }: RecipeEditorProps) {
-    const apis = useApi();
     const [title, setTitle] = useState(recipe?.title ?? "");
     const [image, setImage] = useState(recipe?.image ?? "");
     const [portions, setPortions] = useState(String(recipe?.defaultPortions ?? 2));
@@ -109,7 +107,7 @@ export default function RecipeEditor({ recipe, allRecipes, onCancel, onSaved }: 
             </label>
 
             <RecipeImageDropzone
-                previewUrl={apis && image ? recipeImage(apis, { image }) : null}
+                previewUrl={image ? recipeImage({ image }) : null}
                 onBusyChange={setUploading}
                 onUploaded={setImage}
             />

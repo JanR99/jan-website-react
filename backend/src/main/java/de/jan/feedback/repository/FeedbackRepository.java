@@ -69,7 +69,7 @@ public class FeedbackRepository {
 
     /** How many are not marked as done yet, for the number at the menu item. */
     public long openCount() {
-        return feedbackDAO.getAll().stream().filter(feedback -> !feedback.isDone()).count();
+        return feedbackDAO.countOpen();
     }
 
     public FeedbackDTO setDone(Long id, boolean done) {

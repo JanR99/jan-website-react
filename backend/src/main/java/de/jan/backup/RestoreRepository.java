@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -225,17 +226,17 @@ public class RestoreRepository {
         List<String> photos = backup.photos() == null ? List.of() : backup.photos();
         Map<String, String> captions = backup.captions() == null ? Map.of() : backup.captions();
         Long cover = null;
+        int restoredInFolder = 0;
+        long baseTime = System.currentTimeMillis();
         for (int i = 0; i < photos.size(); i++) {
             String fileName = photos.get(i);
             try {
                 byte[] data = readImage(zip, BackupRepository.TRAVEL_IMAGE_DIR, fileName, TravelPhotoRepository.MAX_PHOTO_BYTES);
-                Long photoId = travelRepository.addPhoto(folder.id(), data).photos().getLast().id();
+                Long photoId = travelRepository.addRestoredPhoto(
+                        folder.id(), data, captions.get(fileName), restoredInFolder, new Date(baseTime + restoredInFolder));
+                restoredInFolder++;
                 progress.photos++;
 
-                String caption = captions.get(fileName);
-                if (caption != null && !caption.isBlank()) {
-                    travelRepository.setCaption(photoId, caption);
-                }
                 // the first photo is shown on the folder anyway
                 if (i > 0 && fileName.equals(backup.cover())) {
                     cover = photoId;

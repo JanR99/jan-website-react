@@ -1,17 +1,15 @@
-import { apiClient, operationUrl, type Apis } from "./APIClient.ts";
+import { apiClient, buildUrl } from "./APIClient.ts";
 
 const UPLOAD_PREFIX = "uploads/";
 
 export default class ImageController {
 
-    static async uploadImage(file: File): Promise<ImageUploadResponse> {
-        const apis = await apiClient;
-        const response: { body: ImageUploadResponse } = await apis.images.uploadImage.execute({}, { requestBody: { file } });
-        return response.body;
+    static uploadImage(file: File): Promise<ImageUploadResponse> {
+        return apiClient.postFile<ImageUploadResponse>("/api/images/upload", file);
     }
 
-    static getImageUrl(apis: Apis, image: string): string {
+    static getImageUrl(image: string): string {
         const id = image.startsWith(UPLOAD_PREFIX) ? image.slice(UPLOAD_PREFIX.length) : image;
-        return operationUrl(apis.images.getImage, { id });
+        return buildUrl("/api/images/{id}", { id });
     }
 }

@@ -27,12 +27,4 @@ export default defineConfig([
             globals: globals.node,
         },
     },
-    {
-        // swagger-client has no types, so the API client works with `any`
-        files: ['src/controller/APIClient.ts'],
-        rules: {
-            '@typescript-eslint/no-explicit-any': 'off',
-            '@typescript-eslint/ban-ts-comment': 'off',
-        },
-    },
 ]);

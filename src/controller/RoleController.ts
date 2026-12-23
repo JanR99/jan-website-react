@@ -3,25 +3,18 @@ import { apiClient } from "./APIClient.ts";
 export default class RoleController {
 
     static async listRoles(): Promise<RoleDTO[]> {
-        const apis = await apiClient;
-        const response: { body: RoleDTO[] } = await apis.roles.listRoles.execute({});
-        return response.body ?? [];
+        return (await apiClient.get<RoleDTO[]>("/api/roles/list")) ?? [];
     }
 
-    static async createRole(req: RoleRequest): Promise<RoleDTO> {
-        const apis = await apiClient;
-        const response: { body: RoleDTO } = await apis.roles.createRole.execute({}, { requestBody: req });
-        return response.body;
+    static createRole(req: RoleRequest): Promise<RoleDTO> {
+        return apiClient.post<RoleDTO>("/api/roles/create", { body: req });
     }
 
-    static async updateRole(id: number, req: RoleRequest): Promise<RoleDTO> {
-        const apis = await apiClient;
-        const response: { body: RoleDTO } = await apis.roles.updateRole.execute({ id }, { requestBody: req });
-        return response.body;
+    static updateRole(id: number, req: RoleRequest): Promise<RoleDTO> {
+        return apiClient.post<RoleDTO>("/api/roles/update", { params: { id }, body: req });
     }
 
-    static async deleteRole(id: number): Promise<void> {
-        const apis = await apiClient;
-        await apis.roles.deleteRole.execute({ id });
+    static deleteRole(id: number): Promise<void> {
+        return apiClient.post<void>("/api/roles/delete", { params: { id } });
     }
 }
