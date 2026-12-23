@@ -1,14 +1,5 @@
-import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { BarChart3, BookOpen, ChefHat, DatabaseBackup, Gamepad2, Heart, MessageSquare, Plane, ShieldCheck, User } from "lucide-react";
-import ProfileSection from "../components/account/ProfileSection";
-import FavoritesSection from "../components/account/FavoritesSection";
-import RecipeAdminSection from "../components/account/RecipeAdminSection";
-import UsersRolesSection from "../components/account/UsersRolesSection";
-import BackupSection from "../components/account/BackupSection";
-import FeedbackSection from "../components/account/FeedbackSection";
-import GamesSection from "../components/account/GamesSection";
-import StatsSection from "../components/account/StatsSection";
 import { TRAVEL_BASE } from "../utils/travel";
 import { GAMES_BASE } from "../components/games/paths";
 
@@ -25,12 +16,21 @@ export const MAIN_NAV: NavItem[] = [
     { to: GAMES_BASE, label: "Spiele", icon: Gamepad2 },
 ];
 
+export type AccountSectionPath =
+    | ""
+    | "favoriten"
+    | "spiele"
+    | "rezepte"
+    | "nutzer"
+    | "backup"
+    | "feedback"
+    | "statistik";
+
 export interface AccountSection {
-    path: string;
+    path: AccountSectionPath;
     label: string;
     icon: LucideIcon;
     description?: string;
-    element: ReactNode;
     showInMenu?: boolean;
     requires?: Permission;
 }
@@ -41,28 +41,24 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
         label: "Profil",
         icon: User,
         description: "Deine Kontodaten auf einen Blick.",
-        element: <ProfileSection />,
     },
     {
         path: "favoriten",
         label: "Favoriten",
         icon: Heart,
         description: "Rezepte, die du im Kochbuch mit einem Herz markiert hast.",
-        element: <FavoritesSection />,
     },
     {
         path: "spiele",
         label: "Spiele",
         icon: Gamepad2,
         description: "Deine Bilanz in den Spielen.",
-        element: <GamesSection />,
     },
     {
         path: "rezepte",
         label: "Rezepte verwalten",
         icon: ChefHat,
         description: "Rezepte im Kochbuch anlegen, bearbeiten und löschen.",
-        element: <RecipeAdminSection />,
         requires: "MANAGE_RECIPES",
     },
     {
@@ -70,7 +66,6 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
         label: "Nutzer & Rollen",
         icon: ShieldCheck,
         description: "Rollen mit Rechten festlegen und Nutzern zuweisen.",
-        element: <UsersRolesSection />,
         requires: "MANAGE_USERS",
     },
     {
@@ -78,7 +73,6 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
         label: "Backup",
         icon: DatabaseBackup,
         description: "Rezepte und Reisen als Datei herunterladen und sichern.",
-        element: <BackupSection />,
         requires: "EXPORT_DATA",
     },
     {
@@ -86,7 +80,6 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
         label: "Feedback",
         icon: MessageSquare,
         description: "Was Nutzer über „Feedback geben“ geschickt haben.",
-        element: <FeedbackSection />,
         requires: "MANAGE_FEEDBACK",
     },
     {
@@ -94,7 +87,6 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
         label: "Statistik",
         icon: BarChart3,
         description: "Besuche und meistbesuchte Seiten der letzten 30 Tage.",
-        element: <StatsSection />,
         requires: "VIEW_STATS",
     },
 ];

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "./auth/AuthContext.tsx";
-import { accountSectionPath, visibleAccountSections } from "../config/navigation.tsx";
+import { accountSectionPath, visibleAccountSections } from "../config/navigation";
 import Avatar from "./ui/Avatar.tsx";
 import SectionCount from "./account/SectionCount.tsx";
 import { ChevronDown, LogIn, LogOut } from "lucide-react";

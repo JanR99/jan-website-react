@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Navbar from "../Navbar";
 import Footer from "./Footer";
 import AuthDialog from "../auth/AuthDialog";
 import SessionExpiryNotice from "../auth/SessionExpiryNotice";
 import ErrorBoundary from "./ErrorBoundary";
+import Spinner from "../ui/Spinner";
 import { appUpdateArrived } from "../../utils/appUpdate";
 import { useScrollMemory } from "../../hooks/useScrollMemory";
 import { useVisitCounter } from "../../hooks/useVisitCounter";
@@ -24,7 +25,9 @@ export default function Layout() {
             <Navbar />
             <main className="app-main">
                 <ErrorBoundary resetKey={pathname}>
-                    <Outlet />
+                    <Suspense fallback={<div className="container"><Spinner /></div>}>
+                        <Outlet />
+                    </Suspense>
                 </ErrorBoundary>
             </main>
             <Footer />
