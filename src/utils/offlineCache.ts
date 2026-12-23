@@ -1,4 +1,4 @@
-import { apiClient, apiUrl } from "../controller/APIClient";
+import { apiUrl } from "../controller/APIClient";
 
 /**
  * On the very first visit the service worker only takes over after the page has already loaded
@@ -11,9 +11,8 @@ export async function storeRecipesForOffline(): Promise<void> {
 
     const registration = await navigator.serviceWorker.ready;
     const urlsToCache = new Set([
-        apiUrl("/v3/api-docs"),
-        apiUrl(await apiClient.getPath("recipes", "listRecipes")),
-        apiUrl(await apiClient.getPath("travel", "listTravelFolders")),
+        apiUrl("/api/recipes/list"),
+        apiUrl("/api/travel/folders/list"),
         ...performance.getEntriesByType("resource").map((entry) => entry.name),
     ]);
     registration.active?.postMessage({ type: "CACHE_URLS", payload: { urlsToCache: [...urlsToCache] } });

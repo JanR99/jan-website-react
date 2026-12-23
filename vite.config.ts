@@ -67,17 +67,6 @@ export default defineConfig({
                         },
                     },
                     {
-                        // the API description: network first, the stored copy when the backend doesn't answer within 3 seconds
-                        urlPattern: ({ url }) => url.pathname === '/v3/api-docs',
-                        handler: 'NetworkFirst',
-                        options: {
-                            cacheName: 'api',
-                            networkTimeoutSeconds: 3,
-                            cacheableResponse: { statuses: [200] },
-                            plugins: [serverErrorIsNoAnswer],
-                        },
-                    },
-                    {
                         // recipes and travel folders: network first, the stored copy when the backend can't be reached.
                         // No time limit: while the backend wakes up the pages show the stored copy themselves
                         // (storedThenFresh) and need the real answer from here, however long it takes.

@@ -13,9 +13,12 @@ public class JanWebsiteBackendApplication {
 
     static void main(String[] args) {
         SpringApplication app = new SpringApplication(JanWebsiteBackendApplication.class);
-        // the Swagger UI is only there for local development
+        // the OpenAPI spec and Swagger UI are only there for local development
         if (CloudRun.detect()) {
-            app.setDefaultProperties(Map.of("springdoc.swagger-ui.enabled", "false"));
+            app.setDefaultProperties(Map.of(
+                    "springdoc.swagger-ui.enabled", "false",
+                    "springdoc.api-docs.enabled", "false"
+            ));
         }
         app.run(args);
     }

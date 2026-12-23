@@ -1,17 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiClient, apiUrl, operationPath, operationUrl, storedApi } from "./APIClient";
+import { apiClient, apiUrl, buildPath, buildUrl, storedApi } from "./APIClient";
 import RecipeController from "./RecipeController";
-
-const description = {
-    paths: {
-        "/api/recipes/list": { get: { tags: ["recipes"], operationId: "listRecipes" } },
-        "/api/recipes/{id}": {
-            put: { tags: ["recipes"], operationId: "updateRecipe" },
-            delete: { tags: ["recipes"], operationId: "deleteRecipe" },
-        },
-        "/api/travel/folders/list": { get: { tags: ["travel"], operationId: "listTravelFolders" } },
-    },
-};
+import { handleApiError, isBadRequest, isUnauthenticated } from "./util/ErrorHandler";
 
 /** Stands in for the browser's cache storage, holding what the service worker has stored. */
 function storeInCache(stored: Record<string, unknown>) {
@@ -24,30 +14,16 @@ function storeInCache(stored: Record<string, unknown>) {
 describe("storedApi", () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it("answers a controller with what is stored, found through the stored API description", async () => {
-        storeInCache({ "/v3/api-docs": description, "/api/recipes/list": [{ id: 1, title: "Ramen" }] });
+    it("answers a controller with what is stored in Cache Storage", async () => {
+        storeInCache({ "/api/recipes/list": [{ id: 1, title: "Ramen" }] });
 
         expect(await RecipeController.listRecipes(storedApi)).toEqual([{ id: 1, title: "Ramen" }]);
     });
 
-    it("fails when the API description is not stored", async () => {
-        storeInCache({ "/api/recipes/list": [{ id: 1, title: "Ramen" }] });
-
-        await expect(RecipeController.listRecipes(storedApi)).rejects.toThrow("Nothing stored");
-    });
-
     it("fails instead of answering with an empty list when the answer is not stored", async () => {
-        storeInCache({ "/v3/api-docs": description });
+        storeInCache({});
 
         await expect(RecipeController.listRecipes(storedApi)).rejects.toThrow("Nothing stored");
-    });
-
-    it("has no operation that is not kept for offline use", async () => {
-        storeInCache({ "/v3/api-docs": description, "/api/recipes/list": [] });
-
-        const apis = await storedApi;
-
-        expect(apis.recipes.deleteRecipe).toBeUndefined();
     });
 
     it("fails in a browser without cache storage", async () => {
@@ -55,39 +31,87 @@ describe("storedApi", () => {
     });
 });
 
-describe("operationPath", () => {
-    const getPhoto = { path: "/api/travel/photos/{id}" };
-
+describe("buildPath", () => {
     it("puts a parameter with a placeholder into the path", () => {
-        expect(operationPath(getPhoto, { id: 12 })).toBe("/api/travel/photos/12");
+        expect(buildPath("/api/travel/photos/{id}", { id: 12 })).toBe("/api/travel/photos/12");
     });
 
     it("puts the other parameters into the query", () => {
-        expect(operationPath(getPhoto, { id: 12, preview: true })).toBe("/api/travel/photos/12?preview=true");
+        expect(buildPath("/api/travel/photos/{id}", { id: 12, preview: true })).toBe("/api/travel/photos/12?preview=true");
     });
 
-    it("leaves out a parameter that is undefined", () => {
-        expect(operationPath(getPhoto, { id: 12, preview: undefined })).toBe("/api/travel/photos/12");
+    it("leaves out parameters that are undefined or null", () => {
+        expect(buildPath("/api/travel/photos/{id}", { id: 12, preview: undefined, extra: null })).toBe("/api/travel/photos/12");
     });
 
     it("encodes special characters", () => {
-        expect(operationPath({ path: "/api/images/{id}" }, { id: "Char Koay Teow.jpg" })).toBe("/api/images/Char%20Koay%20Teow.jpg");
-        expect(operationPath({ path: "/api/x" }, { q: "a&b" })).toBe("/api/x?q=a%26b");
+        expect(buildPath("/api/images/{id}", { id: "Char Koay Teow.jpg" })).toBe("/api/images/Char%20Koay%20Teow.jpg");
+        expect(buildPath("/api/x", { q: "a&b" })).toBe("/api/x?q=a%26b");
     });
 
     it("gives the path itself without parameters", () => {
-        expect(operationPath({ path: "/api/backup/export" })).toBe("/api/backup/export");
+        expect(buildPath("/api/backup/export")).toBe("/api/backup/export");
     });
 });
 
-describe("operationUrl", () => {
+describe("buildUrl", () => {
     it("is the absolute URL of the path", () => {
-        expect(operationUrl({ path: "/api/travel/photos/{id}" }, { id: 12 })).toBe(apiUrl("/api/travel/photos/12"));
+        expect(buildUrl("/api/travel/photos/{id}", { id: 12 })).toBe(apiUrl("/api/travel/photos/12"));
     });
 });
 
-describe("apiClient unauthorized notifications", () => {
-    afterEach(() => apiClient.setToken(null));
+describe("apiClient requests", () => {
+    afterEach(() => {
+        apiClient.setToken(null);
+        vi.unstubAllGlobals();
+    });
+
+    it("sends Authorization header when logged in and parses JSON responses", async () => {
+        const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 1 }), { status: 200 }));
+        vi.stubGlobal("fetch", fetchMock);
+        apiClient.setToken("jwt-token");
+
+        const result = await apiClient.post<{ id: number }>("/api/recipes/update", {
+            params: { id: 7 },
+            body: { title: "Ramen" },
+        });
+
+        expect(result).toEqual({ id: 1 });
+        expect(fetchMock).toHaveBeenCalledWith(apiUrl("/api/recipes/update?id=7"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer jwt-token" },
+            body: JSON.stringify({ title: "Ramen" }),
+        });
+    });
+
+    it("handles 204 No Content and empty bodies without JSON parse errors", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+        await expect(apiClient.post<void>("/api/stats/visit", { body: { page: "/", newVisit: true } })).resolves.toBeUndefined();
+    });
+
+    it("throws errors compatible with ErrorHandler and triggers unauthorized listeners on 401", async () => {
+        const listener = vi.fn();
+        const unsubscribe = apiClient.onUnauthorized(listener);
+        apiClient.setToken("expired-token");
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Token expired", { status: 401 })));
+
+        const error = await apiClient.get("/api/users/permissions").catch((e) => e);
+
+        expect(isUnauthenticated(error)).toBe(true);
+        expect(handleApiError(error)).toBe("Token expired");
+        expect(listener).toHaveBeenCalledTimes(1);
+        unsubscribe();
+    });
+
+    it("preserves 400 validation messages for ErrorHandler", async () => {
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("Invalid password", { status: 400 })));
+
+        const error = await apiClient.post("/api/users/login", { body: {} }).catch((e) => e);
+
+        expect(isBadRequest(error)).toBe(true);
+        expect(handleApiError(error)).toBe("Invalid password");
+    });
 
     it("notifies listeners only for the currently active token", () => {
         const listener = vi.fn();

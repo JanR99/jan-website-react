@@ -14,7 +14,6 @@
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
     "recharts": "^3.11.2",
-    "swagger-client": "^3.39.0",
     "three": "^0.187.0",
     "wanakana": "^5.3.1"
   },
