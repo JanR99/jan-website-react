@@ -40,3 +40,15 @@ export function useTheme() {
 
     return { theme, toggleTheme };
 }
+
+/** Runs onChange whenever the active light/dark theme changes (manual toggle or OS preference). */
+export function observeThemeChange(onChange: () => void): () => void {
+    const observer = new MutationObserver(onChange);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    media?.addEventListener?.("change", onChange);
+    return () => {
+        observer.disconnect();
+        media?.removeEventListener?.("change", onChange);
+    };
+}
