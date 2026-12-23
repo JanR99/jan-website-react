@@ -126,9 +126,12 @@ public class TravelFolderRepository {
 
     /** Deletes every folder together with its photos, for restoring a backup. */
     public void deleteAllFolders() {
-        for (TravelFolder folder : folderDAO.getAll()) {
-            deleteFolder(folder.getId());
+        photoRepository.deleteAll();
+        List<TravelFolder> folders = folderDAO.getAll();
+        if (!folders.isEmpty()) {
+            folderDAO.deleteAll(folders);
         }
+        invalidateCache();
     }
 
     /** Adds a photo at the end of the folder. */
@@ -140,6 +143,18 @@ public class TravelFolderRepository {
             invalidateCache();
         }
         return getFolder(folderId);
+    }
+
+    /**
+     * Adds a photo into a freshly restored folder without re-reading the folder or its other photos.
+     * Returns the id of the stored photo.
+     */
+    public Long addRestoredPhoto(Long folderId, byte[] data, String caption, int existingCount, Date createdAt) {
+        try {
+            return photoRepository.addRestored(folderId, data, caption, existingCount, createdAt).getId();
+        } finally {
+            invalidateCache();
+        }
     }
 
     /** Puts the photos into a new order. The first one is then the cover, so an earlier choice of another one ends. */
@@ -178,7 +193,8 @@ public class TravelFolderRepository {
     private void apply(TravelFolder folder, TravelFolderRequest request) {
         String name = collapse(request.name());
         TextRules.require(name, "Name", NAME_MAX_LENGTH);
-        boolean taken = folderDAO.getAll().stream()
+        List<TravelFolder> existingFolders = folderDAO.getAll();
+        boolean taken = existingFolders.stream()
                 .anyMatch(other -> !Objects.equals(other.getId(), folder.getId()) && other.getName().equalsIgnoreCase(name));
         if (taken) {
             throw new EntityStateException("A folder with this name already exists");
@@ -190,7 +206,7 @@ public class TravelFolderRepository {
         List<TravelStop> stops = stops(request.stops());
         Long previousFolderId = request.previousFolderId();
         if (previousFolderId != null) {
-            requirePreviousFolder(folder.getId(), previousFolderId);
+            requirePreviousFolder(existingFolders, folder.getId(), previousFolderId);
         }
 
         String startMonth = month(request.startMonth(), "Start month");
@@ -242,12 +258,12 @@ public class TravelFolderRepository {
      *
      * @param folderId null for a new folder
      */
-    private void requirePreviousFolder(Long folderId, Long previousFolderId) {
+    private void requirePreviousFolder(List<TravelFolder> existingFolders, Long folderId, Long previousFolderId) {
         if (previousFolderId.equals(folderId)) {
             throw new EntityStateException("A folder cannot come from itself");
         }
         Map<Long, Long> previousOf = new HashMap<>();
-        for (TravelFolder other : folderDAO.getAll()) {
+        for (TravelFolder other : existingFolders) {
             previousOf.put(other.getId(), other.getPreviousFolderId());
         }
         if (!previousOf.containsKey(previousFolderId)) {

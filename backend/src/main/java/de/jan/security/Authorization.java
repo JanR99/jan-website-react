@@ -36,7 +36,10 @@ public class Authorization {
     /** Union of the permissions of all roles of the user. */
     public static Set<Permission> permissionsOf(User user) {
         Set<Permission> result = EnumSet.noneOf(Permission.class);
-        for (Role role : new RoleDAO().getByIds(user.getRoleIds())) {
+        if (user.getRoleIds().isEmpty()) {
+            return result;
+        }
+        for (Role role : new RoleDAO().getByIdsCached(user.getRoleIds())) {
             result.addAll(role.getPermissions());
         }
         return result;

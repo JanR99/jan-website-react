@@ -71,15 +71,37 @@ public class TravelPhotoRepository {
         Date createdAt = new Date(Math.max(System.currentTimeMillis(), latest + 1));
 
         // the file is stored under the id of the photo, so the photo has to be saved first
-        TravelPhoto photo = photoDAO.save(new TravelPhoto(folderId, createdAt));
+        return saveWithFiles(new TravelPhoto(folderId, createdAt), data, contentType);
+    }
+
+    /**
+     * Adds a photo into a freshly restored folder without re-scanning all photos already in the folder.
+     * Enforces MAX_PHOTOS_PER_FOLDER using the caller's count and saves the caption in the same write.
+     */
+    public TravelPhoto addRestored(Long folderId, byte[] data, String caption, int existingCount, Date createdAt) {
+        String contentType = ImageType.check(data, MAX_PHOTO_BYTES).contentType();
+        if (existingCount >= MAX_PHOTOS_PER_FOLDER) {
+            throw new EntityStateException("A folder can have at most " + MAX_PHOTOS_PER_FOLDER + " photos");
+        }
+        String text = caption == null ? "" : collapse(caption);
+        TextRules.requireMaxLength(text, "Caption", CAPTION_MAX_LENGTH);
+
+        TravelPhoto photo = new TravelPhoto(folderId, createdAt);
+        photo.setPosition(existingCount);
+        photo.setCaption(text);
+        return saveWithFiles(photo, data, contentType);
+    }
+
+    private TravelPhoto saveWithFiles(TravelPhoto photo, byte[] data, String contentType) {
+        TravelPhoto saved = photoDAO.save(photo);
         try {
-            fileRepository.save(photo.getId(), data, contentType);
-            previewRepository.create(photo.getId(), data);
+            fileRepository.save(saved.getId(), data, contentType);
+            previewRepository.create(saved.getId(), data);
         } catch (RuntimeException e) {
-            deleteQuietly(photo);
+            deleteQuietly(saved);
             throw e;
         }
-        return photo;
+        return saved;
     }
 
     /** @param photoIds the ids of all photos of the folder, each one once */
@@ -117,7 +139,15 @@ public class TravelPhotoRepository {
     }
 
     public void deleteAllOf(Long folderId) {
-        List<TravelPhoto> photos = photoDAO.getByFolderId(folderId);
+        deletePhotos(photoDAO.getByFolderId(folderId));
+    }
+
+    /** Deletes every photo with its image file and preview in a single scan, for backup restores. */
+    public void deleteAll() {
+        deletePhotos(photoDAO.getAll());
+    }
+
+    private void deletePhotos(List<TravelPhoto> photos) {
         for (TravelPhoto photo : photos) {
             fileRepository.delete(photo.getId());
             previewRepository.delete(photo.getId());

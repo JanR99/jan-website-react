@@ -28,7 +28,7 @@ public class RoleRepository {
 
     /** All roles, the system role first, then by name. */
     public List<Role> getAll() {
-        return roleDAO.getAll().stream()
+        return roleDAO.getAllCached().stream()
                 .sorted(Comparator.comparing((Role role) -> !role.isSystem())
                         .thenComparing(Role::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
@@ -41,7 +41,7 @@ public class RoleRepository {
     /** Union of the permissions of all roles with these ids. */
     public Set<Permission> permissionsOf(Collection<Long> roleIds) {
         Set<Permission> permissions = EnumSet.noneOf(Permission.class);
-        for (Role role : roleDAO.getByIds(roleIds)) {
+        for (Role role : roleDAO.getByIdsCached(roleIds)) {
             permissions.addAll(role.getPermissions());
         }
         return permissions;
@@ -67,7 +67,7 @@ public class RoleRepository {
     }
 
     public boolean containsSystemRole(Collection<Long> roleIds) {
-        return roleDAO.getByIds(roleIds).stream().anyMatch(Role::isSystem);
+        return roleDAO.getByIdsCached(roleIds).stream().anyMatch(Role::isSystem);
     }
 
     public boolean hasAdminRole(User user) {
@@ -128,7 +128,7 @@ public class RoleRepository {
         if (roleIds != null) {
             roleIds.stream().filter(Objects::nonNull).forEach(ids::add);
         }
-        if (roleDAO.getByIds(ids).size() != ids.size()) {
+        if (roleDAO.getByIdsCached(ids).size() != ids.size()) {
             throw new EntityStateException("Unknown role");
         }
         return ids;

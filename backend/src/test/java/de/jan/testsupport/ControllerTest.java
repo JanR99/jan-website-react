@@ -11,6 +11,7 @@ import de.jan.controller.requests.RoleRequest;
 import de.jan.recipe.repository.RecipeRepository;
 import de.jan.role.Permission;
 import de.jan.role.Role;
+import de.jan.role.RoleDAO;
 import de.jan.role.repository.RoleRepository;
 import de.jan.security.JwtService;
 import de.jan.security.RateLimiter;
@@ -99,8 +100,9 @@ public abstract class ControllerTest {
         }
         // the recipe list is cached for a minute, which would leak recipes into the next test
         ((ListCache<?>) Objects.requireNonNull(ReflectionTestUtils.getField(recipeRepositoryForCacheReset, "cache"))).invalidate();
-        // same for the travel folders
+        // same for the travel folders and roles
         ((ListCache<?>) Objects.requireNonNull(ReflectionTestUtils.getField(travelRepositoryForCacheReset, "cache"))).invalidate();
+        RoleDAO.invalidateCache();
         // login, password reset, password change, account deletion, registration and visits are rate limited, counted across all tests otherwise
         rateLimiter.clear();
         // buffered visits are flushed periodically, so clear them between tests

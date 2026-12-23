@@ -14,4 +14,9 @@ public class FeedbackDAO extends BaseDAO<Feedback, Long> {
     public List<Feedback> getByUserId(Long userId) {
         return find(Filter.eq("userId", userId));
     }
+
+    /** Keys-only query on the indexed done flag, avoiding full-entity reads for the menu badge. */
+    public long countOpen() {
+        return findKeys(Filter.eq("done", false)).size();
+    }
 }
