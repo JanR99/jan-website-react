@@ -1,0 +1,1 @@
+import{Qt as e,tn as t}from"./index-ChiLe3qc.js";var n=t(e(),1),r=`Jans Website`;function i(e){n.useEffect(()=>(document.title=e?`${e} - ${r}`:r,()=>{document.title=r}),[e])}export{i as t};

@@ -1,0 +1,1 @@
+function e(e,t){return t>0?`${Math.round(e/t*100)} %`:`–`}var t=e=>`${e} ${e===1?`Runde`:`Runden`}`;export{t as n,e as t};

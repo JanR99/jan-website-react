@@ -1,0 +1,1 @@
+# Disables Jekyll on GitHub Pages so dot-prefixed directories like .well-known/assetlinks.json are served.
