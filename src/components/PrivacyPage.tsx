@@ -16,7 +16,8 @@ export default function PrivacyPage() {
                     <li>deine Anmeldung, solange du angemeldet bist (mit „Angemeldet bleiben“ bis zu 30 Tage, sonst bis der Tab geschlossen wird),</li>
                     <li>ob du die helle oder dunkle Darstellung gewählt hast,</li>
                     <li>eine Kopie der Seite, der Rezepte und bereits angesehener Bilder, damit die Seite auch offline funktioniert,</li>
-                    <li>dass dein Besuch schon gezählt wurde, bis der Tab geschlossen wird (siehe unten).</li>
+                    <li>dass dein Besuch schon gezählt wurde, bis der Tab geschlossen wird (siehe unten),</li>
+                    <li>deine zuletzt gesuchte Postleitzahl für die Monster-Energy-Angebote.</li>
                 </ul>
                 <p>Du kannst diese Daten jederzeit über die Einstellungen deines Browsers löschen.</p>
 
@@ -47,6 +48,16 @@ export default function PrivacyPage() {
                     Der Knopf „Auf die Bring!-Liste“ bei einem Rezept öffnet Bring! und übergibt dabei den Link zum
                     Rezept und die gewählten Portionen. Bring! lädt darüber Titel, Bild und Zutaten des Rezepts.
                     Was Bring! danach mit deinen Daten macht, steht in dessen Datenschutzerklärung.
+                </p>
+
+                <h2>Monster-Energy-Angebote</h2>
+                <p>
+                    Wenn du nach Angeboten für deine Postleitzahl suchst, fragt der Server dieser Website die
+                    aktuellen Angebote für diese Postleitzahl bei marktguru.de ab. Deine IP-Adresse wird dabei nicht
+                    an marktguru.de übertragen, und die Postleitzahl wird nicht dauerhaft gespeichert, sondern nur
+                    kurz im Arbeitsspeicher zwischengespeichert. Erst wenn du auf einen Link zum Prospekt oder zu
+                    marktguru.de bzw. kaufDA klickst, öffnet sich deren Website und es gilt deren
+                    Datenschutzerklärung.
                 </p>
             </div>
         </div>
