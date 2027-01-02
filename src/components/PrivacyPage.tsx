@@ -17,7 +17,8 @@ export default function PrivacyPage() {
                     <li>ob du die helle oder dunkle Darstellung gewählt hast,</li>
                     <li>eine Kopie der Seite, der Rezepte und bereits angesehener Bilder, damit die Seite auch offline funktioniert,</li>
                     <li>dass dein Besuch schon gezählt wurde, bis der Tab geschlossen wird (siehe unten),</li>
-                    <li>deine zuletzt gesuchte Postleitzahl für die Monster-Energy-Angebote.</li>
+                    <li>deine zuletzt gesuchte Postleitzahl für die Monster-Energy-Angebote,</li>
+                    <li>wenn du die Android-App nutzt: deren installierte Versionsnummer sowie kurzzeitig das Ergebnis der Update-Prüfung, bis die App geschlossen wird.</li>
                 </ul>
                 <p>Du kannst diese Daten jederzeit über die Einstellungen deines Browsers löschen.</p>
 
@@ -58,6 +59,21 @@ export default function PrivacyPage() {
                     kurz im Arbeitsspeicher zwischengespeichert. Erst wenn du auf einen Link zum Prospekt oder zu
                     marktguru.de bzw. kaufDA klickst, öffnet sich deren Website und es gilt deren
                     Datenschutzerklärung.
+                </p>
+
+                <h2>Android-App &amp; Updates (GitHub)</h2>
+                <p>
+                    Die Android-App (APK) wird über GitHub Releases bereitgestellt. Wenn du das Download-Fenster
+                    „Android-App“ öffnest oder die APK herunterlädst, ruft dein Browser die neueste Release-Information
+                    bzw. die Datei direkt von GitHub (api.github.com / github.com) ab. Dabei wird deine IP-Adresse an
+                    GitHub übertragen.
+                </p>
+                <p>
+                    Wenn du die Website innerhalb der installierten Android-App nutzt, prüft die App regelmäßig über
+                    die GitHub-API (api.github.com), ob eine neuere APK-Version verfügbar ist. Auch dabei wird nur
+                    deine IP-Adresse an GitHub übertragen, keine Kontodaten oder andere persönliche Angaben. Im
+                    normalen Browser findet diese automatische Prüfung nicht statt. Für den Umgang mit Daten bei
+                    GitHub gilt die Datenschutzerklärung von GitHub.
                 </p>
             </div>
         </div>
