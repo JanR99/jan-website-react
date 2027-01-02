@@ -1,11 +1,19 @@
 export const GITHUB_LATEST_RELEASE_URL =
     "https://api.github.com/repos/JanR99/jan-website-react/releases/latest";
+export const GITHUB_RELEASES_PAGE_URL =
+    "https://github.com/JanR99/jan-website-react/releases";
 export const APK_VERSION_STORAGE_KEY = "jan-website-apk-version";
 export const APK_CHECK_CACHE_KEY = "jan-website-apk-update-cache";
 export const APK_DISMISSED_KEY = "jan-website-apk-update-dismissed";
 
 const VERSION_PATTERN = /^\d+(?:\.\d+)*(?:-[0-9A-Za-z.-]+)?$/;
 const CHECK_TTL_MS = 30 * 60 * 1000;
+
+export interface ApkReleaseInfo {
+    version: string;
+    downloadUrl: string;
+    releaseUrl: string;
+}
 
 export interface ApkUpdateInfo {
     installedVersion: string;
@@ -77,14 +85,8 @@ export function detectInstalledApkVersion(): string | null {
     }
 }
 
-interface ParsedRelease {
-    version: string;
-    downloadUrl: string;
-    releaseUrl: string;
-}
-
 /** Extracts version and .apk asset URL from a GitHub Releases API response, or null if no APK is attached. */
-export function extractApkRelease(payload: unknown): ParsedRelease | null {
+export function extractApkRelease(payload: unknown): ApkReleaseInfo | null {
     if (!payload || typeof payload !== "object") return null;
     const data = payload as Record<string, unknown>;
     if (data.draft === true || data.prerelease === true) return null;
@@ -157,6 +159,19 @@ export function dismissApkUpdate(version: string): void {
         sessionStorage.setItem(APK_DISMISSED_KEY, version);
     } catch {
         // ignore storage errors
+    }
+}
+
+/** Fetches the latest published GitHub release that has an attached .apk asset. */
+export async function fetchLatestApkRelease(fetchImpl: typeof fetch = fetch): Promise<ApkReleaseInfo | null> {
+    try {
+        const response = await fetchImpl(GITHUB_LATEST_RELEASE_URL, {
+            headers: { Accept: "application/vnd.github+json" },
+        });
+        if (!response.ok) return null;
+        return extractApkRelease(await response.json());
+    } catch {
+        return null;
     }
 }
 
