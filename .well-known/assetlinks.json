@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "de.janwebsite.app",
+      "sha256_cert_fingerprints": [
+        "7F:EE:30:2B:3B:50:A1:05:50:16:62:4A:B1:B9:7C:E0:B0:5A:EA:46:9A:C7:CD:EC:1F:70:06:41:EA:32:88:E7"
+      ]
+    }
+  }
+]
