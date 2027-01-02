@@ -8,6 +8,7 @@ import com.googlecode.objectify.ObjectifyService;
 import de.jan.config.CloudRun;
 import de.jan.controller.requests.RegisterRequest;
 import de.jan.controller.requests.RoleRequest;
+import de.jan.deals.MonsterDealsService;
 import de.jan.recipe.repository.RecipeRepository;
 import de.jan.role.Permission;
 import de.jan.role.Role;
@@ -83,6 +84,9 @@ public abstract class ControllerTest {
     @MockitoSpyBean
     protected CloudRun cloudRun;
 
+    @MockitoSpyBean
+    protected MonsterDealsService monsterDealsService;
+
     @BeforeEach
     void startWithEmptyDatabase() {
         Datastore datastore = ObjectifyService.factory().datastore();
@@ -107,6 +111,7 @@ public abstract class ControllerTest {
         rateLimiter.clear();
         // buffered visits are flushed periodically, so clear them between tests
         visitDayRepositoryForBufferReset.clearBuffer();
+        monsterDealsService.clearCache();
     }
 
     /** Runs code that uses the database directly, like the ObjectifyFilter does for a request. */

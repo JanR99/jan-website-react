@@ -32,6 +32,10 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
     private static final Limit VISIT = new Limit("visit", 60, Duration.ofMinutes(1),
             "Too many requests, please try again in a minute.");
 
+    // public deals proxy: protects upstream API from rapid scraping by a single IP
+    private static final Limit DEALS = new Limit("deals", 20, Duration.ofMinutes(1),
+            "Too many requests, please try again in a minute.");
+
     private static final Map<String, Limit> LIMITS = Map.of(
             "/api/users/login", LOGIN,
             "/api/users/requestPasswordReset", LOGIN,
@@ -41,7 +45,8 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
             "/api/users/confirmEmail", LOGIN,
             "/api/users/resendConfirmation", LOGIN,
             "/api/users/register", REGISTRATION,
-            "/api/stats/visit", VISIT
+            "/api/stats/visit", VISIT,
+            "/api/deals/monster", DEALS
     );
 
     private final RateLimiter rateLimiter;

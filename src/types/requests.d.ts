@@ -153,3 +153,26 @@ interface StatsResponse {
     days: { day: string; visits: number; pageViews: number }[];
     pages: { page: string; views: number }[];
 }
+
+// ---------- Deals ----------
+
+interface MonsterDeal {
+    id: number;
+    retailer: string;
+    description: string;
+    price: number;
+    oldPrice: number | null;
+    referencePrice: number | null;
+    unit: string | null;
+    volume: number | null;
+    quantity: number | null;
+    requiresLoyalty: boolean;
+    validFrom: string | null;
+    validTo: string | null;
+    brochureUrl: string;
+}
+
+interface MonsterDealsResponse {
+    zip: string;
+    deals: MonsterDeal[];
+}
