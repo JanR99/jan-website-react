@@ -205,24 +205,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        if: steps.secrets-check.outputs.ready == 'true'
-        uses: android-actions/setup-android@v3
-
       - name: Install Bubblewrap CLI
         if: steps.secrets-check.outputs.ready == 'true'
         run: npm install -g @bubblewrap/cli
 
-      - name: Configure Bubblewrap paths
+      - name: Configure Bubblewrap paths and accept Android SDK licenses
         if: steps.secrets-check.outputs.ready == 'true'
         run: |
+          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           mkdir -p "$HOME/.bubblewrap"
           cat <<EOF > "$HOME/.bubblewrap/config.json"
           {
             "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_HOME"
+            "androidSdkPath": "$ANDROID_SDK"
           }
           EOF
+          yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Prepare TWA manifest and keystore
         if: steps.secrets-check.outputs.ready == 'true'
@@ -262,7 +260,6 @@ jobs:
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
           bubblewrap update --skipVersionUpgrade --manifest twa-manifest.json
           bubblewrap build --skipPwaValidation --manifest twa-manifest.json
           cp app-release-signed.apk "${{ steps.prepare.outputs.apk_name }}"
