@@ -4,7 +4,8 @@ import logo from "../assets/logo-header.png";
 import { MAIN_NAV, NavItem } from "../config/navigation";
 import { useTheme } from "../hooks/useTheme";
 import AccountMenu from "./AccountMenu";
-import { Moon, Sun, Zap } from "lucide-react";
+import MonsterClawIcon from "./MonsterClawIcon";
+import { Moon, Sun } from "lucide-react";
 import "../styles/Navbar.css";
 import "../styles/MonsterDeals.css";
 
@@ -54,7 +55,7 @@ export default function Navbar() {
                         aria-label="Monster Energy Angebote"
                         title="Monster Energy Angebote"
                     >
-                        <Zap size={17} aria-hidden="true" />
+                        <MonsterClawIcon size={17} />
                         <span className="monster-deals-trigger-label">Monster</span>
                     </button>
                     <button

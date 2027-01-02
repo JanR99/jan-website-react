@@ -43,6 +43,14 @@ export function formatEuro(amount: number): string {
     return `${amount.toFixed(2).replace(".", ",")} €`;
 }
 
+export function formatDiscountPercent(deal: MonsterDeal): string | null {
+    if (deal.oldPrice == null || deal.oldPrice <= deal.price) {
+        return null;
+    }
+    const percent = Math.round(((deal.oldPrice - deal.price) / deal.oldPrice) * 100);
+    return percent >= 5 ? `-${percent} %` : null;
+}
+
 export function formatPerCanNote(deal: MonsterDeal): string | null {
     if (deal.quantity == null || deal.quantity <= 1) {
         return null;

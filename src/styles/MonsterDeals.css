@@ -1,3 +1,30 @@
+/* ==========================================================================
+   Monster Energy Deals – Light Mode: Ultra White · Dark Mode: Zero Sugar
+   ========================================================================== */
+
+/* Sichtbarkeit für theme-spezifische Eyebrow-Texte & Icons */
+.monster-only-dark {
+    display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .monster-only-light {
+        display: none;
+    }
+
+    :root:not([data-theme="light"]) .monster-only-dark {
+        display: inline-flex;
+    }
+}
+
+:root[data-theme="dark"] .monster-only-light {
+    display: none;
+}
+
+:root[data-theme="dark"] .monster-only-dark {
+    display: inline-flex;
+}
+
 /* ---------- Navbar-Trigger ---------- */
 
 .monster-deals-trigger {
@@ -6,90 +33,612 @@
     justify-content: center;
     gap: 6px;
     height: 38px;
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
+    padding: 0 13px;
+    border: 1px solid color-mix(in srgb, var(--color-border) 85%, #94a3b8);
     border-radius: var(--radius-pill);
-    background: var(--color-surface);
-    color: var(--color-text);
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, #ffffff 88%, var(--color-surface)),
+        color-mix(in srgb, #e6edf5 45%, var(--color-surface))
+    );
+    color: #18202a;
     font-size: 0.875rem;
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), var(--shadow-sm);
+    transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition),
+        background var(--transition);
 }
 
 .monster-deals-trigger svg {
-    color: var(--color-success);
+    color: #0284c7;
     flex-shrink: 0;
+    transition: transform var(--transition), filter var(--transition);
 }
 
 .monster-deals-trigger:hover {
-    border-color: var(--color-success);
-    color: var(--color-success);
-    background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+    border-color: #7dd3fc;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 4px 14px rgba(56, 189, 248, 0.22);
+    transform: translateY(-1px);
+}
+
+.monster-deals-trigger:hover svg {
+    transform: scale(1.08);
+}
+
+/* Dark Mode Navbar-Trigger: Standard Monster Zero Sugar (Mattschwarz + Neon-Grün) */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .monster-deals-trigger {
+        background: linear-gradient(180deg, #171d19, #0b0e0c);
+        border-color: rgba(126, 232, 36, 0.42);
+        color: #f2f7f1;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-sm);
+    }
+
+    :root:not([data-theme="light"]) .monster-deals-trigger svg {
+        color: #84f229;
+        filter: drop-shadow(0 0 6px rgba(132, 242, 41, 0.45));
+    }
+
+    :root:not([data-theme="light"]) .monster-deals-trigger:hover {
+        border-color: #84f229;
+        box-shadow: inset 0 1px 0 rgba(132, 242, 41, 0.2), 0 4px 16px rgba(132, 242, 41, 0.26);
+    }
+}
+
+:root[data-theme="dark"] .monster-deals-trigger {
+    background: linear-gradient(180deg, #171d19, #0b0e0c);
+    border-color: rgba(126, 232, 36, 0.42);
+    color: #f2f7f1;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), var(--shadow-sm);
+}
+
+:root[data-theme="dark"] .monster-deals-trigger svg {
+    color: #84f229;
+    filter: drop-shadow(0 0 6px rgba(132, 242, 41, 0.45));
+}
+
+:root[data-theme="dark"] .monster-deals-trigger:hover {
+    border-color: #84f229;
+    box-shadow: inset 0 1px 0 rgba(132, 242, 41, 0.2), 0 4px 16px rgba(132, 242, 41, 0.26);
 }
 
 @media (max-width: 720px) {
     .monster-deals-trigger {
-        width: 40px;
-        height: 40px;
+        width: 38px;
+        height: 38px;
         padding: 0;
-        border-color: transparent;
-        background: transparent;
     }
 
     .monster-deals-trigger-label {
         display: none;
     }
+}
 
-    .monster-deals-trigger:hover {
-        border-color: transparent;
-        background: var(--color-surface-2);
+/* ---------- Dialog-Tokens (Light Mode = Monster Energy Ultra White) ---------- */
+
+.dialog.monster-deals-dialog {
+    --m-ink: #121821;
+    --m-muted: #526071;
+    --m-border: #d5dde7;
+    --m-border-strong: #b8c4d4;
+    --m-accent: #0369a1;
+    --m-accent-bright: #0284c7;
+    --m-accent-glow: rgba(56, 189, 248, 0.24);
+    --m-surface-bg: #f4f7fa;
+    --m-dialog-bg:
+        radial-gradient(circle at 14% 8%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 42%),
+        radial-gradient(circle at 88% 12%, rgba(186, 230, 253, 0.35) 0%, rgba(186, 230, 253, 0) 36%),
+        repeating-linear-gradient(
+            135deg,
+            rgba(148, 163, 184, 0.08) 0px,
+            rgba(148, 163, 184, 0.08) 1px,
+            transparent 1px,
+            transparent 12px
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(255, 255, 255, 0.65) 0px,
+            rgba(255, 255, 255, 0.65) 1px,
+            transparent 1px,
+            transparent 12px
+        ),
+        linear-gradient(165deg, #ffffff 0%, #eef3f8 52%, #f8fafc 100%);
+    --m-dialog-border: #d9e2ec;
+    --m-dialog-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.96),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+        0 24px 64px rgba(10, 18, 30, 0.34),
+        0 0 36px rgba(186, 230, 253, 0.22);
+    --m-rim: linear-gradient(
+        90deg,
+        #b8c4d2 0%,
+        #f8fafc 22%,
+        #94a3b8 46%,
+        #ffffff 68%,
+        #cbd5e1 86%,
+        #94a3b8 100%
+    );
+    --m-rim-border: rgba(148, 163, 184, 0.45);
+    --m-banner-bg:
+        radial-gradient(circle at 78% 28%, rgba(255, 255, 255, 0.95) 0 2px, transparent 3px),
+        radial-gradient(circle at 83% 62%, rgba(255, 255, 255, 0.9) 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 69% 74%, rgba(186, 230, 253, 0.75) 0 2px, transparent 3.5px),
+        radial-gradient(circle at 91% 42%, rgba(255, 255, 255, 0.85) 0 1.5px, transparent 3px),
+        linear-gradient(125deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 235, 245, 0.7) 58%, rgba(224, 242, 254, 0.65) 100%);
+    --m-banner-border: rgba(184, 196, 212, 0.65);
+    --m-sheen: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+    --m-emblem-bg: linear-gradient(145deg, #ffffff 0%, #dce5f0 55%, #f8fafc 100%);
+    --m-emblem-border: #cbd5e1;
+    --m-emblem-color: #0f172a;
+    --m-emblem-shadow:
+        inset 0 1px 0 #ffffff,
+        inset 0 -2px 4px rgba(100, 116, 139, 0.2),
+        0 6px 16px rgba(15, 23, 42, 0.12),
+        0 0 0 3px rgba(255, 255, 255, 0.65);
+    --m-emblem-icon-filter: none;
+    --m-close-color: #334155;
+    --m-close-bg: rgba(255, 255, 255, 0.72);
+    --m-close-border: rgba(148, 163, 184, 0.35);
+    --m-close-hover-bg: #ffffff;
+    --m-input-bg: rgba(255, 255, 255, 0.94);
+    --m-input-placeholder: #8292a6;
+    --m-input-icon: #64748b;
+    --m-submit-bg: linear-gradient(145deg, #1b2430 0%, #334155 100%);
+    --m-submit-hover-bg: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+    --m-submit-border: #0f172a;
+    --m-submit-color: #ffffff;
+    --m-submit-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 12px rgba(15, 23, 42, 0.16);
+    --m-btn-sec-bg: linear-gradient(180deg, #ffffff, #edf2f7);
+    --m-btn-sec-hover-bg: linear-gradient(180deg, #ffffff, #e0f2fe);
+    --m-card-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 246, 251, 0.9) 100%);
+    --m-card-border: rgba(184, 196, 212, 0.75);
+    --m-card-hover-border: #94a3b8;
+    --m-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 2px 8px rgba(15, 23, 42, 0.05);
+    --m-card-hover-shadow: inset 0 1px 0 #ffffff, 0 8px 20px rgba(15, 23, 42, 0.09);
+    --m-best-bg: linear-gradient(155deg, #ffffff 0%, #f0f9ff 62%, #f8fafc 100%);
+    --m-best-border: #7dd3fc;
+    --m-best-shadow: inset 0 1px 0 #ffffff, inset 3px 0 0 #0284c7, 0 6px 18px rgba(2, 132, 199, 0.12);
+    --m-pill-best-bg: linear-gradient(135deg, #e0f2fe, #bae6fd);
+    --m-pill-best-color: #075985;
+    --m-pill-best-border: #7dd3fc;
+    --m-pill-silver-bg: #e9eff6;
+    --m-pill-silver-color: #334155;
+    --m-pill-silver-border: #cbd5e1;
+    --m-pill-discount-bg: #121821;
+    --m-pill-discount-color: #f8fafc;
+    --m-price-bg: linear-gradient(180deg, #f8fafc, #e2e8f0);
+    --m-price-border: #cbd5e1;
+    --m-price-color: #121821;
+    --m-price-shadow: inset 0 1px 0 #ffffff;
+    --m-price-best-bg: linear-gradient(145deg, #0369a1, #0284c7);
+    --m-price-best-border: #0369a1;
+    --m-price-best-color: #ffffff;
+    --m-price-best-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 3px 10px rgba(2, 132, 199, 0.25);
+    --m-validity-color: #1e293b;
+    --m-spinner-track: #cbd5e1;
+    --m-error-bg: #fee2e2;
+    --m-error-color: #991b1b;
+    --m-error-border: #fecaca;
+    --m-brochure-hover-shadow: 0 3px 10px rgba(2, 132, 199, 0.14);
+
+    max-width: 580px;
+    padding: 0;
+    overflow-x: hidden;
+    color: var(--m-ink);
+    border: 1px solid var(--m-dialog-border);
+    background-color: var(--m-surface-bg);
+    background-image: var(--m-dialog-bg);
+    box-shadow: var(--m-dialog-shadow);
+}
+
+/* ---------- Dark Mode Tokens = Standard Monster Energy Zero Sugar (Mattschwarz + Neon-Grün) ---------- */
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .dialog.monster-deals-dialog {
+        --m-ink: #f3f7f2;
+        --m-muted: #98a89a;
+        --m-border: #253028;
+        --m-border-strong: #344739;
+        --m-accent: #86f22b;
+        --m-accent-bright: #7ae822;
+        --m-accent-glow: rgba(122, 232, 34, 0.26);
+        --m-surface-bg: #0b0e0c;
+        --m-dialog-bg:
+            radial-gradient(circle at 86% 6%, rgba(122, 232, 34, 0.18) 0%, rgba(122, 232, 34, 0) 42%),
+            radial-gradient(circle at 12% 14%, rgba(122, 232, 34, 0.08) 0%, transparent 38%),
+            repeating-linear-gradient(
+                135deg,
+                rgba(255, 255, 255, 0.028) 0px,
+                rgba(255, 255, 255, 0.028) 1px,
+                transparent 1px,
+                transparent 11px
+            ),
+            repeating-linear-gradient(
+                45deg,
+                rgba(122, 232, 34, 0.024) 0px,
+                rgba(122, 232, 34, 0.024) 1px,
+                transparent 1px,
+                transparent 11px
+            ),
+            linear-gradient(165deg, #121714 0%, #0a0d0b 55%, #0e1310 100%);
+        --m-dialog-border: rgba(122, 232, 34, 0.34);
+        --m-dialog-shadow:
+            inset 0 1px 0 rgba(134, 242, 43, 0.16),
+            0 28px 70px rgba(0, 0, 0, 0.72),
+            0 0 42px rgba(122, 232, 34, 0.14);
+        --m-rim: linear-gradient(
+            90deg,
+            #295e06 0%,
+            #86f22b 24%,
+            #4aa30e 48%,
+            #b8ff66 70%,
+            #57ba14 88%,
+            #245206 100%
+        );
+        --m-rim-border: rgba(134, 242, 43, 0.45);
+        --m-banner-bg:
+            radial-gradient(circle at 78% 28%, rgba(164, 255, 79, 0.5) 0 1.8px, transparent 3px),
+            radial-gradient(circle at 84% 64%, rgba(255, 255, 255, 0.32) 0 1.4px, transparent 2.5px),
+            radial-gradient(circle at 71% 74%, rgba(122, 232, 34, 0.4) 0 2px, transparent 3.5px),
+            linear-gradient(125deg, rgba(22, 29, 24, 0.94) 0%, rgba(14, 19, 15, 0.88) 58%, rgba(23, 44, 14, 0.78) 100%);
+        --m-banner-border: rgba(122, 232, 34, 0.24);
+        --m-sheen: linear-gradient(110deg, transparent 35%, rgba(134, 242, 43, 0.2) 50%, transparent 65%);
+        --m-emblem-bg: linear-gradient(145deg, #1a231c 0%, #0d120e 60%, #152116 100%);
+        --m-emblem-border: rgba(134, 242, 43, 0.48);
+        --m-emblem-color: #86f22b;
+        --m-emblem-shadow:
+            inset 0 1px 0 rgba(134, 242, 43, 0.28),
+            0 6px 18px rgba(0, 0, 0, 0.55),
+            0 0 18px rgba(122, 232, 34, 0.22);
+        --m-emblem-icon-filter: drop-shadow(0 0 7px rgba(134, 242, 43, 0.55));
+        --m-close-color: #c2d1c4;
+        --m-close-bg: rgba(17, 23, 19, 0.78);
+        --m-close-border: rgba(122, 232, 34, 0.22);
+        --m-close-hover-bg: #1b261e;
+        --m-input-bg: #131915;
+        --m-input-placeholder: #728275;
+        --m-input-icon: #859988;
+        --m-submit-bg: linear-gradient(145deg, #86f22b 0%, #52b80c 100%);
+        --m-submit-hover-bg: linear-gradient(145deg, #98ff3d 0%, #60cc14 100%);
+        --m-submit-border: #86f22b;
+        --m-submit-color: #071003;
+        --m-submit-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(122, 232, 34, 0.28);
+        --m-btn-sec-bg: linear-gradient(180deg, #1a221c, #121814);
+        --m-btn-sec-hover-bg: linear-gradient(180deg, #202e22, #162217);
+        --m-card-bg: linear-gradient(160deg, rgba(22, 28, 24, 0.96) 0%, rgba(14, 18, 15, 0.92) 100%);
+        --m-card-border: rgba(255, 255, 255, 0.09);
+        --m-card-hover-border: rgba(134, 242, 43, 0.42);
+        --m-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.35);
+        --m-card-hover-shadow: inset 0 1px 0 rgba(134, 242, 43, 0.12), 0 10px 24px rgba(0, 0, 0, 0.45);
+        --m-best-bg: linear-gradient(155deg, rgba(24, 38, 18, 0.96) 0%, rgba(16, 23, 17, 0.96) 62%, rgba(14, 18, 15, 0.95) 100%);
+        --m-best-border: rgba(134, 242, 43, 0.55);
+        --m-best-shadow: inset 0 1px 0 rgba(134, 242, 43, 0.18), inset 3px 0 0 #86f22b, 0 8px 22px rgba(122, 232, 34, 0.14);
+        --m-pill-best-bg: rgba(134, 242, 43, 0.16);
+        --m-pill-best-color: #a6ff52;
+        --m-pill-best-border: rgba(134, 242, 43, 0.45);
+        --m-pill-silver-bg: #1c241f;
+        --m-pill-silver-color: #c5d4c8;
+        --m-pill-silver-border: #2e3b32;
+        --m-pill-discount-bg: #86f22b;
+        --m-pill-discount-color: #071003;
+        --m-price-bg: linear-gradient(180deg, #1d2620, #131a15);
+        --m-price-border: #314035;
+        --m-price-color: #f3f7f2;
+        --m-price-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        --m-price-best-bg: linear-gradient(145deg, #86f22b, #54b80e);
+        --m-price-best-border: #86f22b;
+        --m-price-best-color: #071003;
+        --m-price-best-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(122, 232, 34, 0.32);
+        --m-validity-color: #dbe6dd;
+        --m-spinner-track: #253028;
+        --m-error-bg: #361618;
+        --m-error-color: #fca5a5;
+        --m-error-border: #6b2428;
+        --m-brochure-hover-shadow: 0 3px 12px rgba(122, 232, 34, 0.22);
     }
 }
 
-/* ---------- Dialog ---------- */
-
-.monster-deals-dialog {
-    max-width: 560px;
+:root[data-theme="dark"] .dialog.monster-deals-dialog {
+    --m-ink: #f3f7f2;
+    --m-muted: #98a89a;
+    --m-border: #253028;
+    --m-border-strong: #344739;
+    --m-accent: #86f22b;
+    --m-accent-bright: #7ae822;
+    --m-accent-glow: rgba(122, 232, 34, 0.26);
+    --m-surface-bg: #0b0e0c;
+    --m-dialog-bg:
+        radial-gradient(circle at 86% 6%, rgba(122, 232, 34, 0.18) 0%, rgba(122, 232, 34, 0) 42%),
+        radial-gradient(circle at 12% 14%, rgba(122, 232, 34, 0.08) 0%, transparent 38%),
+        repeating-linear-gradient(
+            135deg,
+            rgba(255, 255, 255, 0.028) 0px,
+            rgba(255, 255, 255, 0.028) 1px,
+            transparent 1px,
+            transparent 11px
+        ),
+        repeating-linear-gradient(
+            45deg,
+            rgba(122, 232, 34, 0.024) 0px,
+            rgba(122, 232, 34, 0.024) 1px,
+            transparent 1px,
+            transparent 11px
+        ),
+        linear-gradient(165deg, #121714 0%, #0a0d0b 55%, #0e1310 100%);
+    --m-dialog-border: rgba(122, 232, 34, 0.34);
+    --m-dialog-shadow:
+        inset 0 1px 0 rgba(134, 242, 43, 0.16),
+        0 28px 70px rgba(0, 0, 0, 0.72),
+        0 0 42px rgba(122, 232, 34, 0.14);
+    --m-rim: linear-gradient(
+        90deg,
+        #295e06 0%,
+        #86f22b 24%,
+        #4aa30e 48%,
+        #b8ff66 70%,
+        #57ba14 88%,
+        #245206 100%
+    );
+    --m-rim-border: rgba(134, 242, 43, 0.45);
+    --m-banner-bg:
+        radial-gradient(circle at 78% 28%, rgba(164, 255, 79, 0.5) 0 1.8px, transparent 3px),
+        radial-gradient(circle at 84% 64%, rgba(255, 255, 255, 0.32) 0 1.4px, transparent 2.5px),
+        radial-gradient(circle at 71% 74%, rgba(122, 232, 34, 0.4) 0 2px, transparent 3.5px),
+        linear-gradient(125deg, rgba(22, 29, 24, 0.94) 0%, rgba(14, 19, 15, 0.88) 58%, rgba(23, 44, 14, 0.78) 100%);
+    --m-banner-border: rgba(122, 232, 34, 0.24);
+    --m-sheen: linear-gradient(110deg, transparent 35%, rgba(134, 242, 43, 0.2) 50%, transparent 65%);
+    --m-emblem-bg: linear-gradient(145deg, #1a231c 0%, #0d120e 60%, #152116 100%);
+    --m-emblem-border: rgba(134, 242, 43, 0.48);
+    --m-emblem-color: #86f22b;
+    --m-emblem-shadow:
+        inset 0 1px 0 rgba(134, 242, 43, 0.28),
+        0 6px 18px rgba(0, 0, 0, 0.55),
+        0 0 18px rgba(122, 232, 34, 0.22);
+    --m-emblem-icon-filter: drop-shadow(0 0 7px rgba(134, 242, 43, 0.55));
+    --m-close-color: #c2d1c4;
+    --m-close-bg: rgba(17, 23, 19, 0.78);
+    --m-close-border: rgba(122, 232, 34, 0.22);
+    --m-close-hover-bg: #1b261e;
+    --m-input-bg: #131915;
+    --m-input-placeholder: #728275;
+    --m-input-icon: #859988;
+    --m-submit-bg: linear-gradient(145deg, #86f22b 0%, #52b80c 100%);
+    --m-submit-hover-bg: linear-gradient(145deg, #98ff3d 0%, #60cc14 100%);
+    --m-submit-border: #86f22b;
+    --m-submit-color: #071003;
+    --m-submit-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 16px rgba(122, 232, 34, 0.28);
+    --m-btn-sec-bg: linear-gradient(180deg, #1a221c, #121814);
+    --m-btn-sec-hover-bg: linear-gradient(180deg, #202e22, #162217);
+    --m-card-bg: linear-gradient(160deg, rgba(22, 28, 24, 0.96) 0%, rgba(14, 18, 15, 0.92) 100%);
+    --m-card-border: rgba(255, 255, 255, 0.09);
+    --m-card-hover-border: rgba(134, 242, 43, 0.42);
+    --m-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.35);
+    --m-card-hover-shadow: inset 0 1px 0 rgba(134, 242, 43, 0.12), 0 10px 24px rgba(0, 0, 0, 0.45);
+    --m-best-bg: linear-gradient(155deg, rgba(24, 38, 18, 0.96) 0%, rgba(16, 23, 17, 0.96) 62%, rgba(14, 18, 15, 0.95) 100%);
+    --m-best-border: rgba(134, 242, 43, 0.55);
+    --m-best-shadow: inset 0 1px 0 rgba(134, 242, 43, 0.18), inset 3px 0 0 #86f22b, 0 8px 22px rgba(122, 232, 34, 0.14);
+    --m-pill-best-bg: rgba(134, 242, 43, 0.16);
+    --m-pill-best-color: #a6ff52;
+    --m-pill-best-border: rgba(134, 242, 43, 0.45);
+    --m-pill-silver-bg: #1c241f;
+    --m-pill-silver-color: #c5d4c8;
+    --m-pill-silver-border: #2e3b32;
+    --m-pill-discount-bg: #86f22b;
+    --m-pill-discount-color: #071003;
+    --m-price-bg: linear-gradient(180deg, #1d2620, #131a15);
+    --m-price-border: #314035;
+    --m-price-color: #f3f7f2;
+    --m-price-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --m-price-best-bg: linear-gradient(145deg, #86f22b, #54b80e);
+    --m-price-best-border: #86f22b;
+    --m-price-best-color: #071003;
+    --m-price-best-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 14px rgba(122, 232, 34, 0.32);
+    --m-validity-color: #dbe6dd;
+    --m-spinner-track: #253028;
+    --m-error-bg: #361618;
+    --m-error-color: #fca5a5;
+    --m-error-border: #6b2428;
+    --m-brochure-hover-shadow: 0 3px 12px rgba(122, 232, 34, 0.22);
 }
 
-.monster-deals-head {
+/* ---------- Dialog-Komponenten ---------- */
+
+.monster-deals-dialog .dialog-close {
+    top: 16px;
+    right: 14px;
+    z-index: 3;
+    color: var(--m-close-color);
+    background: var(--m-close-bg);
+    border: 1px solid var(--m-close-border);
+    backdrop-filter: blur(6px);
+}
+
+.monster-deals-dialog .dialog-close:hover {
+    color: var(--m-ink);
+    background: var(--m-close-hover-bg);
+    border-color: var(--m-accent-bright);
+}
+
+.monster-can-rim {
+    height: 7px;
+    width: 100%;
+    background: var(--m-rim);
+    border-bottom: 1px solid var(--m-rim-border);
+}
+
+/* ---------- Header-Banner ---------- */
+
+.monster-deals-banner {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding-right: 36px;
-    margin-bottom: 6px;
+    gap: 14px;
+    padding: 20px 56px 18px 26px;
+    border-bottom: 1px solid var(--m-banner-border);
+    background: var(--m-banner-bg);
+    overflow: hidden;
 }
 
-.monster-deals-head-icon {
+.monster-deals-banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--m-sheen);
+    transform: translateX(-100%);
+    animation: monster-frost-sheen 4.8s ease-in-out 0.6s 1;
+}
+
+@keyframes monster-frost-sheen {
+    to {
+        transform: translateX(140%);
+    }
+}
+
+.monster-deals-emblem {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--color-success) 15%, transparent);
-    color: var(--color-success);
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
     flex-shrink: 0;
+    color: var(--m-emblem-color);
+    border: 1px solid var(--m-emblem-border);
+    background: var(--m-emblem-bg);
+    box-shadow: var(--m-emblem-shadow);
+}
+
+.monster-deals-emblem svg {
+    filter: var(--m-emblem-icon-filter);
+}
+
+.monster-deals-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.monster-deals-eyebrow {
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--m-accent);
+}
+
+.monster-deals-eyebrow.monster-only-light {
+    display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .monster-deals-eyebrow.monster-only-light {
+        display: none;
+    }
+}
+
+:root[data-theme="dark"] .monster-deals-eyebrow.monster-only-light {
+    display: none;
+}
+
+.monster-deals-heading h2 {
+    font-size: 1.42rem;
+    color: var(--m-ink);
+    letter-spacing: -0.02em;
+}
+
+/* ---------- Inhalt ---------- */
+
+.monster-deals-body {
+    padding: 20px 26px 24px;
 }
 
 .monster-deals-lead {
     font-size: 0.92rem;
+    color: var(--m-muted);
     margin-bottom: 16px;
 }
+
+.monster-deals-muted {
+    color: var(--m-muted);
+}
+
+/* ---------- PLZ-Formular ---------- */
 
 .monster-deals-form {
     display: flex;
     gap: 8px;
     align-items: stretch;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
 }
 
 .monster-deals-form .input-with-icon {
     flex: 1;
 }
 
-.monster-deals-form .input {
-    letter-spacing: 0.04em;
+.monster-deals-form .input-with-icon > svg {
+    color: var(--m-input-icon);
+}
+
+.monster-deals-input {
+    background: var(--m-input-bg);
+    border-color: var(--m-border);
+    color: var(--m-ink);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.monster-deals-input::placeholder {
+    color: var(--m-input-placeholder);
+    font-weight: 400;
+    letter-spacing: 0.02em;
+}
+
+.monster-deals-input:focus {
+    border-color: var(--m-accent-bright);
+    box-shadow: 0 0 0 3px var(--m-accent-glow);
+}
+
+.monster-deals-submit {
+    background: var(--m-submit-bg);
+    color: var(--m-submit-color);
+    border: 1px solid var(--m-submit-border);
+    box-shadow: var(--m-submit-shadow);
+}
+
+.monster-deals-submit:hover {
+    background: var(--m-submit-hover-bg);
+    filter: none;
+    box-shadow: var(--m-submit-shadow);
+}
+
+.monster-deals-btn-silver {
+    background: var(--m-btn-sec-bg);
+    color: var(--m-ink);
+    border: 1px solid var(--m-border-strong);
+}
+
+.monster-deals-btn-silver:hover {
+    border-color: var(--m-accent-bright);
+    color: var(--m-accent);
+    background: var(--m-btn-sec-hover-bg);
+    filter: none;
+}
+
+.monster-deals-spinner {
+    border-color: var(--m-spinner-track);
+    border-top-color: var(--m-accent-bright);
+}
+
+.monster-deals-dialog .form-message--error {
+    background: var(--m-error-bg);
+    color: var(--m-error-color);
+    border: 1px solid var(--m-error-border);
 }
 
 .monster-deals-status {
@@ -114,9 +663,23 @@
     align-items: center;
 }
 
+/* ---------- Ergebnisliste ---------- */
+
 .monster-deals-summary {
-    font-size: 0.85rem;
-    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--m-muted);
+    margin: 4px 0 10px;
+}
+
+.monster-deals-summary-hint {
+    font-weight: 400;
+    font-size: 0.78rem;
 }
 
 .monster-deals-list {
@@ -129,13 +692,28 @@
 }
 
 .monster-deal-card {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 14px 16px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-bg);
+    border: 1px solid var(--m-card-border);
+    border-radius: 14px;
+    background: var(--m-card-bg);
+    box-shadow: var(--m-card-shadow);
+    transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+
+.monster-deal-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--m-card-hover-border);
+    box-shadow: var(--m-card-hover-shadow);
+}
+
+.monster-deal-card.is-best {
+    border-color: var(--m-best-border);
+    background: var(--m-best-bg);
+    box-shadow: var(--m-best-shadow);
 }
 
 .monster-deal-top {
@@ -156,27 +734,72 @@
 .monster-deal-retailer {
     font-family: var(--font-display);
     font-size: 1.08rem;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 1.25;
+    color: var(--m-ink);
+}
+
+.monster-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.monster-pill--best {
+    background: var(--m-pill-best-bg);
+    color: var(--m-pill-best-color);
+    border: 1px solid var(--m-pill-best-border);
+}
+
+.monster-pill--silver {
+    background: var(--m-pill-silver-bg);
+    color: var(--m-pill-silver-color);
+    border: 1px solid var(--m-pill-silver-border);
+}
+
+.monster-pill--discount {
+    background: var(--m-pill-discount-bg);
+    color: var(--m-pill-discount-color);
 }
 
 .monster-deal-price-wrap {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 6px;
     flex-shrink: 0;
 }
 
 .monster-deal-price {
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--color-success);
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--m-price-bg);
+    border: 1px solid var(--m-price-border);
+    font-size: 1.12rem;
+    font-weight: 800;
+    color: var(--m-price-color);
     white-space: nowrap;
+    box-shadow: var(--m-price-shadow);
+}
+
+.monster-deal-card.is-best .monster-deal-price {
+    background: var(--m-price-best-bg);
+    border-color: var(--m-price-best-border);
+    color: var(--m-price-best-color);
+    box-shadow: var(--m-price-best-shadow);
 }
 
 .monster-deal-old-price {
     font-size: 0.82rem;
-    color: var(--color-text-muted);
+    color: var(--m-muted);
     text-decoration: line-through;
     white-space: nowrap;
 }
@@ -185,22 +808,27 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px 14px;
-    font-size: 0.86rem;
-    color: var(--color-text-muted);
+    gap: 6px 10px;
+    font-size: 0.85rem;
+    color: var(--m-muted);
 }
 
 .monster-deal-validity {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    color: var(--color-text);
-    font-weight: 500;
+    color: var(--m-validity-color);
+    font-weight: 600;
+}
+
+.monster-deal-validity svg {
+    color: var(--m-accent-bright);
 }
 
 .monster-deal-description {
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     line-height: 1.45;
+    color: var(--m-muted);
 }
 
 .monster-deal-footer {
@@ -213,31 +841,45 @@
 .monster-deal-brochure {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    font-size: 0.875rem;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--m-border-strong);
+    background: var(--m-btn-sec-bg);
+    font-size: 0.82rem;
     font-weight: 600;
-    color: var(--color-accent-strong);
+    color: var(--m-ink);
     text-decoration: none;
+    box-shadow: var(--m-price-shadow);
+    transition: border-color var(--transition), color var(--transition), background var(--transition),
+        box-shadow var(--transition);
 }
 
 .monster-deal-brochure:hover {
-    text-decoration: underline;
+    border-color: var(--m-accent-bright);
+    color: var(--m-accent);
+    background: var(--m-btn-sec-hover-bg);
+    box-shadow: var(--m-brochure-hover-shadow);
 }
+
+/* ---------- Footer ---------- */
 
 .monster-deals-footnote {
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--m-banner-border);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 6px 12px;
     font-size: 0.78rem;
+    color: var(--m-muted);
 }
 
 .monster-deals-footnote a {
-    color: var(--color-accent-strong);
+    color: var(--m-accent);
+    font-weight: 600;
     text-decoration: none;
 }
 
@@ -245,8 +887,22 @@
     text-decoration: underline;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 520px) {
+    .monster-deals-banner {
+        padding: 18px 52px 16px 18px;
+    }
+
+    .monster-deals-body {
+        padding: 16px 18px 20px;
+    }
+
     .monster-deals-form {
         flex-direction: column;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .monster-deals-banner::after {
+        animation: none;
     }
 }

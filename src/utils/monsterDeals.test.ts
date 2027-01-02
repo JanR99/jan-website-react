@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+    formatDiscountPercent,
     formatEuro,
     formatPerCanNote,
     formatValidity,
@@ -57,9 +58,13 @@ describe("monsterDeals utils", () => {
         expect(loadSavedZip()).toBe("");
     });
 
-    it("formats prices and multipack per-can notes", () => {
+    it("formats prices, discount badges, and multipack per-can notes", () => {
         expect(formatEuro(0.77)).toBe("0,77 €");
         expect(formatEuro(1.5)).toBe("1,50 €");
+
+        expect(formatDiscountPercent(makeDeal({ price: 0.88, oldPrice: 1.49 }))).toBe("-41 %");
+        expect(formatDiscountPercent(makeDeal({ price: 0.99, oldPrice: 1.01 }))).toBeNull();
+        expect(formatDiscountPercent(makeDeal({ price: 0.99, oldPrice: null }))).toBeNull();
 
         expect(formatPerCanNote(makeDeal({ quantity: 1 }))).toBeNull();
         expect(formatPerCanNote(makeDeal({ price: 8.89, quantity: 10 }))).toBe("10er-Pack · 0,89 € / Dose");

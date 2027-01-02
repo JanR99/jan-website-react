@@ -75,6 +75,8 @@ describe("MonsterDealsDialog", () => {
         expect(spy).toHaveBeenCalledWith("10115");
         expect(localStorage.getItem(MONSTER_ZIP_STORAGE_KEY)).toBe("10115");
         expect(document.body.textContent).toContain("Netto Marken-Discount");
+        expect(document.body.textContent).toContain("Bestpreis");
+        expect(document.body.textContent).toContain("-48 %");
         expect(document.body.textContent).toContain("0,77 €");
         expect(document.body.textContent).toContain("1,49 €");
 
