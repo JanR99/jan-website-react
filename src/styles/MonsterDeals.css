@@ -1,0 +1,252 @@
+/* ---------- Navbar-Trigger ---------- */
+
+.monster-deals-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+}
+
+.monster-deals-trigger svg {
+    color: var(--color-success);
+    flex-shrink: 0;
+}
+
+.monster-deals-trigger:hover {
+    border-color: var(--color-success);
+    color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface));
+}
+
+@media (max-width: 720px) {
+    .monster-deals-trigger {
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        border-color: transparent;
+        background: transparent;
+    }
+
+    .monster-deals-trigger-label {
+        display: none;
+    }
+
+    .monster-deals-trigger:hover {
+        border-color: transparent;
+        background: var(--color-surface-2);
+    }
+}
+
+/* ---------- Dialog ---------- */
+
+.monster-deals-dialog {
+    max-width: 560px;
+}
+
+.monster-deals-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-right: 36px;
+    margin-bottom: 6px;
+}
+
+.monster-deals-head-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--color-success) 15%, transparent);
+    color: var(--color-success);
+    flex-shrink: 0;
+}
+
+.monster-deals-lead {
+    font-size: 0.92rem;
+    margin-bottom: 16px;
+}
+
+.monster-deals-form {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+    margin-bottom: 16px;
+}
+
+.monster-deals-form .input-with-icon {
+    flex: 1;
+}
+
+.monster-deals-form .input {
+    letter-spacing: 0.04em;
+}
+
+.monster-deals-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 28px 16px;
+    text-align: center;
+}
+
+.monster-deals-error {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.monster-deals-error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.monster-deals-summary {
+    font-size: 0.85rem;
+    margin-bottom: 10px;
+}
+
+.monster-deals-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.monster-deal-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-bg);
+}
+
+.monster-deal-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.monster-deal-retailer-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.monster-deal-retailer {
+    font-family: var(--font-display);
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.monster-deal-price-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.monster-deal-price {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--color-success);
+    white-space: nowrap;
+}
+
+.monster-deal-old-price {
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    text-decoration: line-through;
+    white-space: nowrap;
+}
+
+.monster-deal-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    font-size: 0.86rem;
+    color: var(--color-text-muted);
+}
+
+.monster-deal-validity {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--color-text);
+    font-weight: 500;
+}
+
+.monster-deal-description {
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.monster-deal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-top: 2px;
+}
+
+.monster-deal-brochure {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--color-accent-strong);
+    text-decoration: none;
+}
+
+.monster-deal-brochure:hover {
+    text-decoration: underline;
+}
+
+.monster-deals-footnote {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    font-size: 0.78rem;
+}
+
+.monster-deals-footnote a {
+    color: var(--color-accent-strong);
+    text-decoration: none;
+}
+
+.monster-deals-footnote a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+    .monster-deals-form {
+        flex-direction: column;
+    }
+}
