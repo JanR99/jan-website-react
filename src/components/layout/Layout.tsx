@@ -4,6 +4,7 @@ import Navbar from "../Navbar";
 import Footer from "./Footer";
 import AuthDialog from "../auth/AuthDialog";
 import SessionExpiryNotice from "../auth/SessionExpiryNotice";
+import ApkUpdateNotice from "../ApkUpdateNotice";
 import ErrorBoundary from "./ErrorBoundary";
 import Spinner from "../ui/Spinner";
 import { appUpdateArrived } from "../../utils/appUpdate";
@@ -33,6 +34,7 @@ export default function Layout() {
             <Footer />
             <AuthDialog />
             <SessionExpiryNotice />
+            <ApkUpdateNotice />
         </div>
     );
 }

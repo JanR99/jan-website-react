@@ -1,0 +1,62 @@
+{
+  "packageId": "de.janwebsite.app",
+  "host": "jan-website.de",
+  "name": "Jans Website",
+  "launcherName": "Jans Website",
+  "display": "standalone",
+  "themeColor": "#F2E9DD",
+  "themeColorDark": "#15120F",
+  "navigationColor": "#F2E9DD",
+  "navigationColorDark": "#15120F",
+  "navigationDividerColor": "#D9C9B6",
+  "navigationDividerColorDark": "#332B24",
+  "backgroundColor": "#F2E9DD",
+  "enableNotifications": false,
+  "startUrl": "/?apkVersion=1.0.0",
+  "iconUrl": "https://jan-website.de/icon-512.png",
+  "maskableIconUrl": "https://jan-website.de/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "jan-website"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 10000,
+  "shortcuts": [
+    {
+      "name": "Kochbuch",
+      "shortName": "Kochbuch",
+      "url": "https://jan-website.de/#/cookbook",
+      "chosenIconUrl": "https://jan-website.de/icon-192.png"
+    },
+    {
+      "name": "Reisetagebuch",
+      "shortName": "Reisen",
+      "url": "https://jan-website.de/#/reisen",
+      "chosenIconUrl": "https://jan-website.de/icon-192.png"
+    },
+    {
+      "name": "Spiele",
+      "shortName": "Spiele",
+      "url": "https://jan-website.de/#/spiele",
+      "chosenIconUrl": "https://jan-website.de/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://jan-website.de/manifest.json",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://jan-website.de/",
+  "minSdkVersion": 21,
+  "orientation": "default",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

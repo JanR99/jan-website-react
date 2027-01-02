@@ -32,7 +32,7 @@ export default defineConfig({
                     'registerSW.js',
                     'manifest.json',
                     'favicon.ico',
-                    'logo192.png',
+                    'icon-192.png',
                     'assets/index-*.{js,css}',
                     'assets/logo-header-*.png',
                     'assets/*-latin-wght-normal-*.woff2',

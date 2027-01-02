@@ -12,6 +12,7 @@ on:
           - both
           - frontend
           - backend
+          - android
         default: both
 
 permissions:
@@ -23,7 +24,7 @@ jobs:
 
   frontend:
     needs: checks
-    if: github.event_name == 'release' || inputs.target != 'backend'
+    if: github.event_name == 'release' || inputs.target == 'both' || inputs.target == 'frontend'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # a second deploy waits for the running one instead of cutting it off halfway
@@ -52,6 +53,27 @@ jobs:
         env:
           VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
 
+      - name: Generate Android Digital Asset Links (assetlinks.json)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::notice::Skipping assetlinks.json generation (Android keystore secrets not set yet)."
+            exit 0
+          fi
+          ALIAS="${ANDROID_KEY_ALIAS:-jan-website}"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android.keystore"
+          SHA256="$(keytool -list -v -keystore "$RUNNER_TEMP/android.keystore" -alias "$ALIAS" -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -n 1)"
+          rm -f "$RUNNER_TEMP/android.keystore"
+          if [ -z "$SHA256" ]; then
+            echo "::error::Could not extract SHA256 fingerprint from Android keystore (alias: $ALIAS)"
+            exit 1
+          fi
+          node scripts/prepare-twa.mjs --assetlinks "$SHA256" --out dist/.well-known/assetlinks.json
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -60,7 +82,7 @@ jobs:
 
   backend:
     needs: checks
-    if: github.event_name == 'release' || inputs.target != 'frontend'
+    if: github.event_name == 'release' || inputs.target == 'both' || inputs.target == 'backend'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
@@ -124,7 +146,7 @@ jobs:
   smoke-test:
     needs: [frontend, backend]
     # runs when one of the two was skipped, but not when one failed
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !failure() && !cancelled() && (github.event_name == 'release' || inputs.target != 'android') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
@@ -142,3 +164,122 @@ jobs:
             # a few tries, as a new Cloud Run revision can take a moment to start
             curl -sS -o /dev/null --fail --retry 5 --retry-delay 10 --retry-all-errors -w "%{http_code} $url\n" "$url"
           done
+
+  android-apk:
+    needs: [checks, frontend]
+    if: ${{ always() && needs.checks.result == 'success' && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') && (github.event_name == 'release' || inputs.target == 'both' || inputs.target == 'android') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check Android signing secrets
+        id: secrets-check
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ]; then
+            echo "::notice::Skipping Android APK build (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, or ANDROID_KEY_PASSWORD secret not set). See android/README.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.secrets-check.outputs.ready == 'true'
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        if: steps.secrets-check.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Set up Java 17 (required by Bubblewrap / Android Gradle)
+        if: steps.secrets-check.outputs.ready == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        if: steps.secrets-check.outputs.ready == 'true'
+        uses: android-actions/setup-android@v3
+
+      - name: Install Bubblewrap CLI
+        if: steps.secrets-check.outputs.ready == 'true'
+        run: npm install -g @bubblewrap/cli
+
+      - name: Configure Bubblewrap paths
+        if: steps.secrets-check.outputs.ready == 'true'
+        run: |
+          mkdir -p "$HOME/.bubblewrap"
+          cat <<EOF > "$HOME/.bubblewrap/config.json"
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$ANDROID_HOME"
+          }
+          EOF
+
+      - name: Prepare TWA manifest and keystore
+        if: steps.secrets-check.outputs.ready == 'true'
+        id: prepare
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          TWA_DIR="$RUNNER_TEMP/twa"
+          mkdir -p "$TWA_DIR"
+          ALIAS="${ANDROID_KEY_ALIAS:-jan-website}"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TWA_DIR/android.keystore"
+
+          if [ "${{ github.event_name }}" = "release" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="v$(node -p "require('./package.json').version")"
+          fi
+          CLEAN_VERSION="${TAG#v}"
+
+          node scripts/prepare-twa.mjs \
+            --manifest android/twa-manifest.json \
+            --out "$TWA_DIR/twa-manifest.json" \
+            --version "$CLEAN_VERSION" \
+            --run-number "${{ github.run_number }}" \
+            --keystore "$TWA_DIR/android.keystore" \
+            --alias "$ALIAS"
+
+          echo "twa_dir=$TWA_DIR" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk_name=jans-website-${TAG}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed TWA APK
+        if: steps.secrets-check.outputs.ready == 'true'
+        working-directory: ${{ steps.prepare.outputs.twa_dir }}
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          bubblewrap update --skipVersionUpgrade --manifest twa-manifest.json
+          bubblewrap build --skipPwaValidation --manifest twa-manifest.json
+          cp app-release-signed.apk "${{ steps.prepare.outputs.apk_name }}"
+
+      - name: Upload APK workflow artifact
+        if: steps.secrets-check.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.prepare.outputs.apk_name }}
+          path: ${{ steps.prepare.outputs.twa_dir }}/${{ steps.prepare.outputs.apk_name }}
+          retention-days: 30
+
+      - name: Attach APK to GitHub Release
+        if: steps.secrets-check.outputs.ready == 'true' && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ steps.prepare.outputs.tag }}" \
+            "${{ steps.prepare.outputs.twa_dir }}/${{ steps.prepare.outputs.apk_name }}" \
+            --clobber

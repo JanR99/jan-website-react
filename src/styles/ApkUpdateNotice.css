@@ -1,0 +1,65 @@
+.apk-update-notice {
+    position: fixed;
+    left: 20px;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    z-index: 3400;
+    width: min(360px, calc(100vw - 32px));
+    padding: 16px 44px 16px 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+    animation: pop-in 220ms ease;
+}
+
+.apk-update-notice-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.apk-update-notice-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    flex-shrink: 0;
+}
+
+.apk-update-notice-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    line-height: 1.25;
+}
+
+.apk-update-notice-sub {
+    margin-top: 2px;
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+}
+
+.apk-update-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.apk-update-notice-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+}
+
+@media (max-width: 480px) {
+    .apk-update-notice {
+        left: 16px;
+        right: 16px;
+        width: auto;
+        bottom: max(16px, env(safe-area-inset-bottom));
+    }
+}
