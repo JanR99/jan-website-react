@@ -192,84 +192,50 @@ jobs:
         if: steps.secrets-check.outputs.ready == 'true'
         uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        if: steps.secrets-check.outputs.ready == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
-      - name: Set up Java 17 (required by Bubblewrap / Android Gradle)
-        if: steps.secrets-check.outputs.ready == 'true'
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Install Bubblewrap CLI
-        if: steps.secrets-check.outputs.ready == 'true'
-        run: npm install -g @bubblewrap/cli
-
-      - name: Configure Bubblewrap paths and accept Android SDK licenses
-        if: steps.secrets-check.outputs.ready == 'true'
-        run: |
-          ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          mkdir -p "$HOME/.bubblewrap"
-          cat <<EOF > "$HOME/.bubblewrap/config.json"
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$ANDROID_SDK"
-          }
-          EOF
-          yes | "$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-
-      - name: Prepare TWA manifest and keystore
+      - name: Decode signing keystore and determine release version
         if: steps.secrets-check.outputs.ready == 'true'
         id: prepare
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          TWA_DIR="$RUNNER_TEMP/twa"
-          mkdir -p "$TWA_DIR"
           ALIAS="${ANDROID_KEY_ALIAS:-jan-website}"
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$TWA_DIR/android.keystore"
+          KEYSTORE_PATH="$RUNNER_TEMP/android.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
 
           if [ "${{ github.event_name }}" = "release" ]; then
             TAG="${{ github.ref_name }}"
           else
-            TAG="v$(node -p "require('./package.json').version")"
+            TAG="v$(node --input-type=commonjs -p "require('./package.json').version")"
           fi
           CLEAN_VERSION="${TAG#v}"
+          APK_NAME="jans-website-${TAG}.apk"
 
-          node scripts/prepare-twa.mjs \
-            --manifest android/twa-manifest.json \
-            --out "$TWA_DIR/twa-manifest.json" \
-            --version "$CLEAN_VERSION" \
-            --run-number "${{ github.run_number }}" \
-            --keystore "$TWA_DIR/android.keystore" \
-            --alias "$ALIAS"
-
-          echo "twa_dir=$TWA_DIR" >> "$GITHUB_OUTPUT"
+          echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          echo "alias=$ALIAS" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "apk_name=jans-website-${TAG}.apk" >> "$GITHUB_OUTPUT"
+          echo "version=$CLEAN_VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$RUNNER_TEMP/$APK_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Build signed TWA APK
         if: steps.secrets-check.outputs.ready == 'true'
-        working-directory: ${{ steps.prepare.outputs.twa_dir }}
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          bubblewrap update --skipVersionUpgrade --manifest twa-manifest.json
-          bubblewrap build --skipPwaValidation --manifest twa-manifest.json
-          cp app-release-signed.apk "${{ steps.prepare.outputs.apk_name }}"
+        uses: ./.github/actions/build-twa-apk
+        with:
+          version: ${{ steps.prepare.outputs.version }}
+          run-number: ${{ github.run_number }}
+          keystore-path: ${{ steps.prepare.outputs.keystore_path }}
+          keystore-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          key-alias: ${{ steps.prepare.outputs.alias }}
+          output-apk: ${{ steps.prepare.outputs.apk_path }}
 
       - name: Upload APK workflow artifact
         if: steps.secrets-check.outputs.ready == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.prepare.outputs.apk_name }}
-          path: ${{ steps.prepare.outputs.twa_dir }}/${{ steps.prepare.outputs.apk_name }}
+          path: ${{ steps.prepare.outputs.apk_path }}
           retention-days: 30
 
       - name: Attach APK to GitHub Release
@@ -278,5 +244,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ steps.prepare.outputs.tag }}" \
-            "${{ steps.prepare.outputs.twa_dir }}/${{ steps.prepare.outputs.apk_name }}" \
+            "${{ steps.prepare.outputs.apk_path }}" \
             --clobber

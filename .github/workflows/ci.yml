@@ -100,3 +100,33 @@ jobs:
             badges/coverage-backend.md
             backend/target/site/jacoco/
           retention-days: 7
+
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Create temporary test keystore
+        run: |
+          rm -f "$RUNNER_TEMP/ci-test.keystore"
+          keytool -genkeypair -noprompt \
+            -keystore "$RUNNER_TEMP/ci-test.keystore" \
+            -alias ci-test \
+            -dname "CN=CI Test, O=Jan Website, C=DE" \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass ci-test-password \
+            -keypass ci-test-password
+
+      - name: Verify TWA APK build
+        uses: ./.github/actions/build-twa-apk
+        with:
+          version: '0.0.0-ci'
+          run-number: ${{ github.run_number }}
+          keystore-path: ${{ runner.temp }}/ci-test.keystore
+          keystore-password: ci-test-password
+          key-password: ci-test-password
+          key-alias: ci-test
+          output-apk: ${{ runner.temp }}/jans-website-ci.apk

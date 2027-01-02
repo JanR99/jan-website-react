@@ -1,0 +1,109 @@
+name: Build TWA APK
+description: Generates and builds a signed Android TWA APK with Bubblewrap using the preinstalled Android SDK.
+
+inputs:
+  version:
+    description: Release version (e.g. 1.13.0) written into appVersion and startUrl
+    required: true
+  run-number:
+    description: Fallback numeric versionCode when version has no numeric parts
+    required: false
+    default: '1'
+  keystore-path:
+    description: Absolute path to the Android signing keystore
+    required: true
+  keystore-password:
+    description: Password for the Android signing keystore
+    required: true
+  key-password:
+    description: Password for the signing key alias
+    required: true
+  key-alias:
+    description: Key alias inside the keystore
+    required: false
+    default: 'jan-website'
+  output-apk:
+    description: Absolute path where the signed APK should be copied
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js for Bubblewrap
+      uses: actions/setup-node@v7
+      with:
+        node-version: '22'
+
+    - name: Set up Java 17 (required by Bubblewrap / Android Gradle)
+      uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: Install Bubblewrap CLI
+      shell: bash
+      run: npm install -g @bubblewrap/cli
+
+    - name: Configure Bubblewrap SDK paths and required build-tools
+      shell: bash
+      run: |
+        ANDROID_SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+        # Bubblewrap's AndroidSdkTools.validatePath() checks for <sdk>/tools or <sdk>/bin,
+        # whereas modern GitHub runners place sdkmanager under <sdk>/cmdline-tools/latest/bin.
+        if [ ! -e "$ANDROID_SDK/tools" ] && [ -d "$ANDROID_SDK/cmdline-tools/latest" ]; then
+          sudo ln -sfn "$ANDROID_SDK/cmdline-tools/latest" "$ANDROID_SDK/tools"
+        fi
+
+        mkdir -p "$HOME/.bubblewrap"
+        cat <<EOF > "$HOME/.bubblewrap/config.json"
+        {
+          "jdkPath": "$JAVA_HOME",
+          "androidSdkPath": "$ANDROID_SDK"
+        }
+        EOF
+
+        yes | "$ANDROID_SDK/tools/bin/sdkmanager" --sdk_root="$ANDROID_SDK" --licenses > /dev/null || true
+
+        # Pre-install the exact build-tools version expected by the installed @bubblewrap/core
+        BUILD_TOOLS="$(node --input-type=commonjs -e '
+          const fs = require("fs");
+          const { execSync } = require("child_process");
+          const root = execSync("npm root -g").toString().trim();
+          const file = require.resolve("@bubblewrap/core/dist/lib/androidSdk/AndroidSdkTools.js", {
+            paths: [root + "/@bubblewrap/cli/node_modules", root]
+          });
+          const match = fs.readFileSync(file, "utf8").match(/BUILD_TOOLS_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]/);
+          if (match) console.log(match[1]);
+        ' || true)"
+
+        if [ -n "$BUILD_TOOLS" ] && [ ! -d "$ANDROID_SDK/build-tools/$BUILD_TOOLS" ]; then
+          echo "Installing Android build-tools;$BUILD_TOOLS required by Bubblewrap"
+          yes | "$ANDROID_SDK/tools/bin/sdkmanager" --sdk_root="$ANDROID_SDK" "build-tools;$BUILD_TOOLS"
+        fi
+
+    - name: Prepare TWA manifest and build signed APK
+      shell: bash
+      env:
+        BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ inputs.keystore-password }}
+        BUBBLEWRAP_KEY_PASSWORD: ${{ inputs.key-password }}
+      run: |
+        TWA_DIR="$RUNNER_TEMP/twa-build"
+        rm -rf "$TWA_DIR"
+        mkdir -p "$TWA_DIR"
+
+        node scripts/prepare-twa.mjs \
+          --manifest android/twa-manifest.json \
+          --out "$TWA_DIR/twa-manifest.json" \
+          --version "${{ inputs.version }}" \
+          --run-number "${{ inputs.run-number }}" \
+          --keystore "${{ inputs.keystore-path }}" \
+          --alias "${{ inputs.key-alias }}"
+
+        cd "$TWA_DIR"
+        bubblewrap update --skipVersionUpgrade --manifest twa-manifest.json
+        bubblewrap build --skipPwaValidation --manifest twa-manifest.json
+
+        mkdir -p "$(dirname "${{ inputs.output-apk }}")"
+        cp app-release-signed.apk "${{ inputs.output-apk }}"
+        ls -lh "${{ inputs.output-apk }}"
